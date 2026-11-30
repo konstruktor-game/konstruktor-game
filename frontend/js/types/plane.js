@@ -113,29 +113,45 @@ T.build=(B,D,ctx)=>{const p=B.p,fu=p.fuse,w=p.wing,c=B.col,X=!!window.XRAY;
   // kabina: shaffof qopqoq, fuzelyaj ustida qanot oldida
   const LEc=fu.len*w.pos/100,cz=t=>zAt(LEc-fu.len*.17+t*fu.len*.19);
   g.add(loft([[cz(0),fu.w*.3,fh*.06,baseY+fh*.47],[cz(.25),fu.w*.74,fh*.5,baseY+fh*.52],[cz(.65),fu.w*.8,fh*.56,baseY+fh*.52],[cz(1),fu.w*.6,fh*.1,baseY+fh*.48]],MAT('canopy'+c.canopy,()=>new THREE.MeshPhysicalMaterial({color:c.canopy,roughness:.04,metalness:.2,clearcoat:1,transparent:true,opacity:.62,depthWrite:false})),2.2));
+  // yon tomondagi yozuv (kanvas tekstura): ikki rangli chiziq, turi va raqam
+  {const lab={trainer:'TRENER',sport:'SPORT',glider:'PLANER',fpv:'FPV'}[B.purpose]||'RC',dc=ctex('pdec'+lab+c.accent,512,160,(g2,cw,ch)=>{g2.clearRect(0,0,cw,ch);g2.fillStyle=c.accent;g2.fillRect(0,ch*.08,cw,ch*.07);g2.fillRect(0,ch*.85,cw,ch*.04);g2.font='900 '+Math.round(ch*.46)+'px Arial,sans-serif';g2.textBaseline='middle';g2.textAlign='left';g2.fillText(lab,cw*.04,ch*.5);g2.textAlign='right';g2.fillText('07',cw*.96,ch*.5)}),dm=MAT('pdecm'+lab+c.accent,()=>new THREE.MeshStandardMaterial({map:dc,transparent:true,roughness:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+   for(const s of[-1,1]){const dp=new THREE.Mesh(GEO('pdecg'+fu.len+','+fh.toFixed(2),()=>new THREE.PlaneGeometry(fu.len*.3,fu.len*.3*160/512)),dm);dp.rotation.y=s*Math.PI/2;dp.position.set(s*(fu.w*.49+.06),baseY+fh*.02,zAt(fu.len*.33));g.add(dp)}}
   const gz=zAt(fu.len*w.pos/100-2),gy=baseY-fh/2;
-  for(const s of[-1,1]){g.add(wireMesh([[s*fu.w*.3,gy,gz],[s*fu.w*.9,gy-2.5,gz-.5],[s*fu.w*1.5,2.75,gz-.8]],'#b0b6bf',.15));const wh=mkWheel(55,18,'slick','#e0e0e0','#2b2b2b');wh.position.set(s*(fu.w*1.5+.9),2.75,gz-.8);g.add(wh)}
-  g.add(wireMesh([[0,gy+fh*.3,zAt(fu.len-6)],[0,baseY-fh/2-1.2,zAt(fu.len-4)]],'#b0b6bf',.08));const tw=mkWheel(25,8,'slick','#e0e0e0','#2b2b2b');tw.position.set(0,1.25+.2,zAt(fu.len-3.6));g.add(tw);
+  for(const s of[-1,1]){g.add(wireMesh([[s*fu.w*.3,gy,gz],[s*fu.w*.9,gy-2.5,gz-.5],[s*fu.w*1.5,2.75,gz-.8]],'#b0b6bf',.15));const wh=mkWheel(55,18,'slick','#e0e0e0','#2b2b2b');wh.position.set(s*(fu.w*1.5+.9),2.75,gz-.8);g.add(wh);g.add(wireMesh([[s*fu.w*1.5,2.75,gz-.8],[s*(fu.w*1.5+1.1),2.75,gz-.8]],'#b0b6bf',.17));
+   if(B.purpose==='sport'){const sp=new THREE.Mesh(GEO('spats',()=>new THREE.SphereGeometry(1,28,18)),acc);sp.scale.set(1.35,3.2,5.8);sp.position.set(s*(fu.w*1.5+.9),3.2,gz-.8);sp.castShadow=true;g.add(sp)}}
+  g.add(wireMesh([[0,gy+fh*.3,zAt(fu.len-6)],[0,baseY-fh/2-1.2,zAt(fu.len-4.4)],[0,1.75,zAt(fu.len-3.6)]],'#b0b6bf',.08));const tw=mkWheel(25,8,'slick','#e0e0e0','#2b2b2b');tw.position.set(0,1.25+.2,zAt(fu.len-3.6));g.add(tw);
   ctx.add('fuse',g,[0,0,0])}
  const LEz=zAt(D.LE),wy=baseY+fh/2+.3,thick=w.chord*({clarky:.12,semi:.12,sym:.12,flat:.035}[w.foil]);
  // qanot: haqiqiy profil (NACA qalinlik taqsimoti) bilan, eleronlar, boshqaruv shoxchalari va sharnirlar
- {const g=new THREE.Group(),half=w.span/2;const shp=foilShape(w.chord,thick,w.foil),geo=GEO(`wing${w.chord},${thick},${half},${w.foil}`,()=>new THREE.ExtrudeGeometry(shp,{depth:half,bevelEnabled:false,curveSegments:16}));
+ {const g=new THREE.Group(),half=w.span/2;const dkM=MAT('wdk',()=>new THREE.MeshStandardMaterial({color:'#1a1a1a',roughness:.7,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),fy=(xn,up)=>foilY(w.chord,thick,w.foil,xn,up),bandM=MAT('wband'+c.accent,()=>new THREE.MeshStandardMaterial({color:c.accent,roughness:.4,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  // qanot sirtiga yopishgan yupqa yuza (chiziq/yozuv): u — qanot bo'yicha ulush, xn — vatar bo'yicha ulush
+  const patch=(sg,u0,u1,x0,x1,up,mat)=>{const N=10,pos=[],uv=[],idx=[],xa=sg*half*u0,xb=sg*half*u1,lo=Math.min(xa,xb),hi=Math.max(xa,xb);
+   for(let i=0;i<=N;i++){const xn=x0+(x1-x0)*i/N,y=fy(xn,up)+(up?.03:-.03);[[1,lo],[0,hi]].forEach(([a,x])=>{pos.push(x,y,xn*w.chord);uv.push(a,1-i/N)})}
+   for(let i=0;i<N;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+   const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));gg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));gg.setIndex(idx);gg.computeVertexNormals();const pm=new THREE.Mesh(gg,mat);pm.userData.dispose=true;return pm};
+  const numTex=ctex('wnum'+c.accent,256,128,(g2,cw,ch)=>{g2.clearRect(0,0,cw,ch);g2.fillStyle=c.accent;g2.font='900 '+Math.round(ch*.8)+'px Arial,sans-serif';g2.textAlign='center';g2.textBaseline='middle';g2.fillText('07',cw/2,ch*.54)}),numM=MAT('wnumm'+c.accent,()=>new THREE.MeshStandardMaterial({map:numTex,transparent:true,roughness:.5,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+  const shp=foilShape(w.chord,thick,w.foil),geo=GEO(`wing${w.chord},${thick},${half},${w.foil}`,()=>new THREE.ExtrudeGeometry(shp,{depth:half,bevelEnabled:false,curveSegments:16}));
   for(const s of[-1,1]){const h=new THREE.Group();h.position.set(0,wy,LEz);h.rotation.z=s*w.dih*DEG;const mg=new THREE.Group();if(s>0)mg.scale.x=-1;const m=mesh(geo,shell(c.wing));m.rotation.y=-Math.PI/2;mg.add(m);h.add(mg);
-   h.add(box(half*.42,Math.max(.12,thick*.16),w.chord*.2,acc,s*half*.72,thick*.08,w.chord*.9));h.add(box(half*.42,.03,.06,mPlastic('#2a2a2a',.6),s*half*.72,thick*.14,w.chord*.8));
-   for(const k of[.55,.72,.89])h.add(box(.8,.05,.6,white,s*half*k,thick*.3,w.chord*.78));
-   h.add(box(.08,.9,.7,white,s*half*.62,thick*.5,w.chord*.83));g.add(h)}
+      // eleron: qanot sirtiga mos (yuqori va pastki), sharnir chizig'i, boshqaruv shoxi (horn) va tagligi
+   h.add(patch(s,.51,.93,.8,1,true,bandM));h.add(patch(s,.51,.93,.8,1,false,bandM));
+   for(const up of[true,false]){h.add(patch(s,.51,.93,.795,.807,up,dkM));for(const k of[.505,.93])h.add(patch(s,k,k+.008,.8,1,up,dkM))}
+   {const hy=fy(.83,true);h.add(box(.9,.06,.7,white,s*half*.62,hy+.03,w.chord*.83));h.add(box(.08,1,.55,white,s*half*.62,hy+.5,w.chord*.83))}
+   // eleron tirqish chiziqlari (ichki va tashqi uchlari), qanot uchi yumaloqlanishi, uch chizig'i va pastki raqam
+   const cap=new THREE.Mesh(GEO('wtip',()=>new THREE.SphereGeometry(1,24,14)),shell(c.wing));cap.scale.set(Math.max(.5,thick*.7),thick*.44,w.chord*.5);cap.position.set(s*half,(fy(.4,true)+fy(.4,false))/2,w.chord*.5);cap.castShadow=true;h.add(cap);
+   h.add(patch(s,.8,.88,.04,.78,true,bandM));h.add(patch(s,.8,.88,.04,.78,false,bandM));
+   h.add(patch(s,.32,.62,.2,.6,false,numM));g.add(h)}
   ctx.add('wing',g,[0,10,0])}
  // dum: stabilizator, kil, balandlik va yo'nalish rullari, shoxchalar
- const St=D.St,cT=Math.sqrt(St/3.2),sT=St/cT,ty=baseY+fh*.15,tz=zAt(fu.len-cT*.6);
+ const dk=mPlastic('#1a1a1a',.7),St=D.St,cT=Math.sqrt(St/3.2),sT=St/cT,ty=baseY+fh*.15,tz=zAt(fu.len-cT*.6);
  {const g=new THREE.Group();
   // stabilizator va kil — simmetrik profilli (9%) yuzalar; harakatlanuvchi qismlari (rul) boshqa rangda
-  if(p.tail.type==='conv'){const hs=foilSurface(sT,cT*.72,shell(c.tail));hs.position.set(0,ty,tz-cT*.14);g.add(hs);g.add(box(sT*.92,.14,cT*.28,acc,0,ty,tz+cT*.37));g.add(box(.08,.9,.7,white,.8,ty-.5,tz+cT*.4));
-   const fin=foilSurface(cT*1.1,cT*.75,shell(c.tail));fin.rotation.z=Math.PI/2;fin.position.set(0,ty+cT*.55,tz-cT*.12);g.add(fin);g.add(box(.14,cT*.95,cT*.26,acc,0,ty+cT*.55,tz+cT*.38));g.add(box(.9,.08,.7,white,.5,ty+cT*.3,tz+cT*.45))}
-  else for(const s of[-1,1]){const v=new THREE.Group();v.position.set(0,ty,tz);v.rotation.z=s*(Math.PI/2-35*DEG);const f=foilSurface(sT*.62,cT*.74,shell(c.tail));f.rotation.z=Math.PI/2;f.position.set(0,sT*.31,-cT*.13);v.add(f);v.add(box(.14,sT*.5,cT*.26,acc,0,sT*.3,cT*.38));g.add(v)}
+  if(p.tail.type==='conv'){const hs=foilSurface(sT,cT*.72,shell(c.tail));hs.position.set(0,ty,tz-cT*.14);g.add(hs);g.add(box(sT*.92,.14,cT*.28,acc,0,ty,tz+cT*.37));g.add(box(.08,.9,.7,white,.8,ty-.5,tz+cT*.4));g.add(box(sT*.92,.17,.05,dk,0,ty,tz+cT*.235));g.add(box(.05,.17,cT*.28,dk,0,ty,tz+cT*.37));
+   const fin=foilSurface(cT*1.1,cT*.75,shell(c.tail));fin.rotation.z=Math.PI/2;fin.position.set(0,ty+cT*.55,tz-cT*.12);g.add(fin);g.add(box(.14,cT*.95,cT*.26,acc,0,ty+cT*.55,tz+cT*.38));g.add(box(.9,.08,.7,white,.5,ty+cT*.3,tz+cT*.45));g.add(box(.17,cT*.95,.05,dk,0,ty+cT*.55,tz+cT*.25))}
+  else for(const s of[-1,1]){const v=new THREE.Group();v.position.set(0,ty,tz);v.rotation.z=s*(Math.PI/2-35*DEG);const f=foilSurface(sT*.62,cT*.74,shell(c.tail));f.rotation.z=Math.PI/2;f.position.set(0,sT*.31,-cT*.13);v.add(f);v.add(box(.14,sT*.5,cT*.26,acc,0,sT*.3,cT*.38));v.add(box(.17,sT*.5,.05,dk,0,sT*.3,cT*.25));g.add(v)}
   ctx.add('tail',g,[0,6,8])}
  // motor: fanera firewall'ga X-mount bilan; parrak haqiqiy buralishli
  const tr=fu.mount==='tractor',mot=mkMotor(p.motor.d,p.motor.h,c.motor),mTop=mot.userData.top,my=tr?baseY:wy+mot.userData.R+1.4,mz=tr?zAt(-.2):zAt(D.LE+w.chord+2.5);
- {const g=new THREE.Group();g.position.set(0,my,mz);g.rotation.x=tr?-Math.PI/2:Math.PI/2;if(tr){const rc=fu.w*n0/2;g.add(cyl(rc*.97,rc,.6,shell(c.fuse),0,-.3,0,40));g.add(cyl(rc*.8,rc*.8,.08,mPlastic('#1a1a1a',.7),0,.02,0,40))}else g.add(cyl(mR*1.15,mR*1.15,.4,mPlastic('#b08a5a',.8),0,-.25,0,32));for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;g.add(box(.35,.15,mot.userData.R*1.3,mMetal('#30343a'),Math.cos(a)*mot.userData.R*.55,-.02,Math.sin(a)*mot.userData.R*.55).rotateY(-a))}
+ {const g=new THREE.Group();g.position.set(0,my,mz);g.rotation.x=tr?-Math.PI/2:Math.PI/2;if(tr){const rc=fu.w*n0/2;g.add(cyl(rc*1.07,rc*1.07,1.1,acc,0,-.55,0,40));g.add(cyl(rc*.97,rc,.6,shell(c.fuse),0,-.3,0,40));g.add(cyl(rc*.8,rc*.8,.08,mPlastic('#1a1a1a',.7),0,.02,0,40))}else g.add(cyl(mR*1.15,mR*1.15,.4,mPlastic('#b08a5a',.8),0,-.25,0,32));for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;g.add(box(.35,.15,mot.userData.R*1.3,mMetal('#30343a'),Math.cos(a)*mot.userData.R*.55,-.02,Math.sin(a)*mot.userData.R*.55).rotateY(-a))}
   g.add(mot);if(!tr)g.add(box(.6,mot.userData.R+1.4,1.2,mPlastic('#333'),0,-.8,-mot.userData.R-.7));ctx.add('mot1',g,[0,0,tr?-6:6])}
  {const g=new THREE.Group();g.position.set(0,my,mz+(tr?-1:1)*(mTop+.2));g.rotation.x=tr?-Math.PI/2:Math.PI/2;const pr=mkProp(p.prop.d,p.prop.p,+p.prop.b,'pc',c.prop,'CCW');g.add(pr);
   const spR=mR*.82,spH=mR*2.1,sp=new THREE.Mesh(GEO('spin'+spR.toFixed(2),()=>new THREE.LatheGeometry(Array.from({length:13},(_,i)=>{const t=i/12;return new THREE.Vector2(spR*Math.sqrt(Math.max(0,1-t*t)),t*spH)}),40)),mPaint(c.accent,'gloss'));sp.position.y=.1;sp.castShadow=true;g.add(sp);g.add(cyl(spR,spR,.25,mMetal('#9aa3ad',.3),0,.0,0,40));
@@ -149,7 +165,7 @@ T.build=(B,D,ctx)=>{const p=B.p,fu=p.fuse,w=p.wing,c=B.col,X=!!window.XRAY;
  // servolar: 9 g mikro servo, 1,2 mm tortqich (push-rod) boshqaruv shoxchasigacha
  const svs=p.tail.type==='vtail'?['svA1','svA2','svV1','svV2']:['svA1','svA2','svE','svR'],kind=p.servo.tq>6?'std':'micro';
  svs.forEach((id,k)=>{const g=new THREE.Group(),sv=mkServo(kind,'#1565c0');let pos,to;
-  if(k<2){const s=k?1:-1,x=s*w.span*.3;pos=new V3(x,wy+Math.tan(w.dih*DEG)*Math.abs(x)-.2,LEz+w.chord*.55);sv.rotation.y=s>0?Math.PI:0;to=new V3(s*w.span*.31,wy+Math.tan(w.dih*DEG)*w.span*.31+.5,LEz+w.chord*.83)}
+  if(k<2){const s=k?1:-1,x=s*w.span*.3;pos=new V3(x,wy+Math.tan(w.dih*DEG)*Math.abs(x)-.2,LEz+w.chord*.55);sv.rotation.y=s>0?Math.PI:0;to=new V3(s*w.span*.31,wy+Math.tan(w.dih*DEG)*w.span*.31+foilY(w.chord,thick,w.foil,.83,true)+.9,LEz+w.chord*.83)}
   else{pos=new V3((k%2?1:-1)*1.3,baseY-fh*.4,zAt(D.LE+w.chord*.95));sv.rotation.y=Math.PI/2;to=new V3((k%2?.5:.8),ty+(k===3?cT*.3:-.4),tz+cT*.45)}
   sv.position.copy(pos);g.add(sv);g.add(wireMesh([[pos.x,pos.y+sv.userData.S.h+.3,pos.z],[(pos.x+to.x)/2,(pos.y+to.y)/2+.3,(pos.z+to.z)/2],[to.x,to.y,to.z]],'#c0c4c9',.06));ctx.add(id,g,[0,4,0])});
  // batareya (real o'lcham)
@@ -159,6 +175,7 @@ T.build=(B,D,ctx)=>{const p=B.p,fu=p.fuse,w=p.wing,c=B.col,X=!!window.XRAY;
  if(ctx.inst('wing')&&(ctx.step==='battery'||ctx.step==='check')){const cgz=zAt(D.CG),okA=zAt(D.LE+w.chord*.25),okB=zAt(D.LE+w.chord*.33);
   const band=box(w.span*.16,.05,okB-okA,mGlow('#2ecc71'),0,wy+thick+.1,(okA+okB)/2);band.material=MAT('cgband',()=>new THREE.MeshBasicMaterial({color:'#2ecc71',transparent:true,opacity:.45,depthWrite:false}));band.userData.label='cg';ctx.deco(band);
   const ok=D.cgPct>=22&&D.cgPct<=34,cone=new THREE.Mesh(new THREE.ConeGeometry(1.2,3,16),mGlow(ok?'#2ecc71':'#ff5252'));cone.rotation.x=Math.PI;cone.position.set(0,wy+thick+3.5,cgz);cone.userData.label='cg';cone.userData.dispose=true;ctx.deco(cone)}};
+function foilY(c,t,k,x,up){x=Math.min(1,Math.max(0,x));const yt=5*t*(.2969*Math.sqrt(x)-.126*x-.3516*x*x+.2843*x*x*x-.1036*x*x*x*x),cam=k==='clarky'?.04:k==='semi'?.02:0,yc=cam*c*(x<.4?(2*.4*x-x*x)/.16:((1-.8)+2*.4*x-x*x)/.36);return yc+(up?yt:-yt)}
 function foilShape(c,t,k){const s=new THREE.Shape(),N=18;const yt=x=>5*t*(.2969*Math.sqrt(x)-.126*x-.3516*x*x+.2843*x*x*x-.1036*x*x*x*x);const cam=k==='clarky'?.04:k==='semi'?.02:0;
  const yc=x=>cam*c*(x<.4?(2*.4*x-x*x)/.16:((1-.8)+2*.4*x-x*x)/.36);
  for(let i=0;i<=N;i++){const x=1-i/N;s[i?'lineTo':'moveTo'](x*c,yc(x)+yt(x)*c/c)}for(let i=1;i<=N;i++){const x=i/N;s.lineTo(x*c,yc(x)-yt(x))}
