@@ -141,7 +141,7 @@ const ptrs=new Map();let pinch0=0,downAt=null;
 // window.DRAGHOOK = {down(e)→true bo'lsa detal ushlandi, move(e), up(e)→true bo'lsa surildi}: orbit o'rniga detalni sichqoncha bilan surish
 let hookDrag=false;
 function bindOrbit(el,onPick,onHover){
- el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);
+ el.addEventListener('pointerdown',e=>{try{el.setPointerCapture(e.pointerId)}catch(_){}
   if(e.button===0&&!e.shiftKey&&ptrs.size===0&&window.DRAGHOOK&&DRAGHOOK.down(e)){hookDrag=true;downAt=[e.clientX,e.clientY,performance.now()];orb.idle=0;return}
   ptrs.set(e.pointerId,[e.clientX,e.clientY]);downAt=[e.clientX,e.clientY,performance.now()];orb.idle=0;
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1])}});
