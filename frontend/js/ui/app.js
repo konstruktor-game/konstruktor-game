@@ -29,7 +29,7 @@ function scheduleRebuild(panelToo){clearTimeout(rebuildTimer);rebuildTimer=setTi
 function commit(){saveLocal();rebuild();renderPanel()}
 
 // ---------------- sarlavha ----------------
-function renderHeader(){$('typeSw').innerHTML=Object.values(TYPES).map(t=>`<button data-t="${t.id}" class="${t.id===B.type?'on':''}" title="${esc(t.desc)}">${IC(t.ic)} <span class="hide-s">${esc(t.name.split(' (')[0])}</span></button>`).join('');
+function renderHeader(){$('typeSw').innerHTML=Object.values(TYPES).map(t=>`<button data-t="${t.id}" data-n="${esc(t.name.split(' (')[0])}" class="${t.id===B.type?'on':''}" title="${esc(t.desc)}" aria-label="${esc(t.name)}">${IC(t.ic)} <span class="hide-s">${esc(t.name.split(' (')[0])}</span></button>`).join('');
  $('typeSw').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.t!==B.type)newDialog(b.dataset.t)});$('pName').value=B.name}
 $('pName').oninput=e=>{B.name=e.target.value.slice(0,60);saveLocal()};
 $('bUndo').onclick=undo;$('bRedo').onclick=redo;
