@@ -279,8 +279,69 @@ def make_motor():
     export('motor', P)
 
 
+# ---------------------------------------------------------------- RC vertolyot kabinasi (450–700 klass shisha tola kanopi)
+def make_heli_canopy():
+    """Uzunligi 1 (tumshug'i +Y da → three.js da −Z), balandligi 0..~0.72. Orqasi ochiq (rama kiradi)."""
+    clear()
+    body = mat('kanopi', (0.85, 0.08, 0.06), 0.15, 0.22)
+    glass = mat('oyna', (0.015, 0.02, 0.03), 0.3, 0.04)
+    deco = mat('bezak', (0.95, 0.95, 0.96), 0.1, 0.25)
+    # ko'ndalang kesimlar: (y — tumshuqdan orqaga, eni, balandligi, markaz balandligi)
+    S = [(0.50, 0.020, 0.020, 0.40), (0.47, 0.085, 0.095, 0.40), (0.40, 0.165, 0.190, 0.42), (0.28, 0.245, 0.290, 0.46),
+         (0.14, 0.295, 0.360, 0.50), (0.00, 0.320, 0.400, 0.52), (-0.14, 0.310, 0.385, 0.53), (-0.27, 0.280, 0.335, 0.535),
+         (-0.38, 0.240, 0.275, 0.545), (-0.47, 0.205, 0.215, 0.55)]
+    n, N = 2.4, 28
+    bm = bmesh.new(); rings = []
+    for (y, w, h, zc) in S:
+        ring = []
+        for j in range(N):
+            a = 2 * math.pi * j / N; ca, sa = math.cos(a), math.sin(a)
+            x = w / 2 * math.copysign(abs(ca) ** (2 / n), ca)
+            z = zc + h / 2 * math.copysign(abs(sa) ** (2 / n), sa)
+            if sa < 0: z = zc + h / 2 * math.copysign(abs(sa) ** (2 / 2.9), sa) * 0.92   # pastki qismi biroz yassiroq
+            ring.append(bm.verts.new((x, y, z)))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for j in range(N):
+            bm.faces.new((a[j], a[(j + 1) % N], b[(j + 1) % N], b[j]))
+    bm.faces.new(rings[0])                         # tumshuq yopiq; orqasi ochiq
+    shell = obj_from_bm('Kabina', bm, body)
+    md = shell.modifiers.new('sub', 'SUBSURF'); md.levels = 1
+    md = shell.modifiers.new('sol', 'SOLIDIFY'); md.thickness = 0.006; md.offset = -1
+    parts = [(shell, "Kabina qobig'i (shisha tola)", 1)]
+
+    def patch(name, cutter, mt, label, order, grow=1.006):
+        cp = shell.copy(); cp.data = shell.data.copy(); cp.name = name
+        bpy.context.scene.collection.objects.link(cp)
+        cp.data.materials.clear(); cp.data.materials.append(mt)
+        cp.modifiers.clear()
+        md = cp.modifiers.new('sub', 'SUBSURF'); md.levels = 1
+        md = cp.modifiers.new('sol', 'SOLIDIFY'); md.thickness = 0.004; md.offset = 1
+        bo = cp.modifiers.new('cut', 'BOOLEAN'); bo.operation = 'INTERSECT'; bo.object = cutter; bo.solver = 'EXACT'
+        c = Vector((0, 0, 0.5)); cp.scale = (grow, grow, grow); cp.location = c * (1 - grow)
+        cutter.hide_render = True
+        parts.append((cp, label, order))
+
+    # old oyna: tumshuqdan tepaga cho'zilgan qiya ellipsoid
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=1, location=(0, 0.2, 0.66))
+    cw = bpy.context.active_object; cw.scale = (0.24, 0.27, 0.17); cw.rotation_euler = (math.radians(-18), 0, 0); cw.name = 'cut_oyna'
+    patch('Oyna', cw, glass, 'Oyna (old va tepa)', 2)
+    # yon bezak chizig'i: qiya tasma
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.08, 0.47))
+    cd = bpy.context.active_object; cd.scale = (1.0, 0.9, 0.05); cd.rotation_euler = (math.radians(9), 0, 0); cd.name = 'cut_bezak'
+    patch('Bezak', cd, deco, "Bezak chizig'i (yon)", 3, grow=1.004)
+    # yon havo teshiklari (motor sovishi uchun): qora panjara
+    for sx in (-1, 1):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.16, -0.2, 0.55))
+        cv = bpy.context.active_object; cv.scale = (0.08, 0.12, 0.06); cv.name = 'cut_vent'
+        patch('Havo', cv, mat('panjara', (0.03, 0.03, 0.035), 0.2, 0.6), 'Havo teshiklari', 3, grow=1.003)
+    # cutterlar eksportga tushmasin
+    export('heli_canopy', parts)
+
+
 make_prop(2)
 make_prop(3)
 make_wheel()
 make_motor()
+make_heli_canopy()
 print('[kons] tayyor')

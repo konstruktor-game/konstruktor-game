@@ -21,4 +21,4 @@ const ASSETS=(()=>{const cache={},wait={};
  return{load,get,ready}})();
 window.ASSETS=ASSETS;
 // barcha turlar uchun (parrak va g'ildirak) modellarni oldindan yuklab, tayyor bo'lgach modelni qayta chizamiz
-Promise.all(['prop2','prop3','wheel','motor'].map(n=>ASSETS.load(n))).then(()=>{if(typeof B!=='undefined'&&B&&typeof rebuild==='function')rebuild()});
+Promise.all(['prop2','prop3','wheel','motor','heli_canopy'].map(n=>ASSETS.load(n))).then(()=>{if(typeof B!=='undefined'&&B&&typeof rebuild==='function')rebuild()});
