@@ -18,13 +18,13 @@
   const o=D.o,dist=Math.hypot(o.userData.base.x-o.userData.home.x,o.userData.base.z-o.userData.home.z),p=o.position.clone();p.y+=model.position.y+2;p.project(camera);const r=$('view').getBoundingClientRect();
   el.innerHTML=p.z<1?`<div class="fLbl ${dist<=tol()?'done':'next'}" style="left:${(p.x+1)/2*r.width}px;top:${(1-p.y)/2*r.height}px">${dist<=tol()?"Qo'yib yuboring — joyiga tushadi":`Joyigacha ${fmt(dist*10)} mm`}</div>`:''})(0);
  window.DRAGHOOK={
-  down(e){if(B&&B.type==='free')return prev?prev.down(e):false;if(!active()||!model)return false;
+  down(e){if(window.FORGE&&FORGE.active)return FORGE.dragDown(e);if(B&&B.type==='free')return prev?prev.down(e):false;if(!active()||!model)return false;
    let o=pickAt(e,model);while(o&&!o.userData.tray)o=o.parent;if(!o||!o.userData.tray)return false;
    const pl=new THREE.Plane(new V3(0,1,0),-(o.userData.base.y+model.position.y)),pt=new V3();if(!ray(e).ray.intersectPlane(pl,pt))return false;
    D={o,pl,off:new V3(o.userData.base.x-pt.x,0,o.userData.base.z-pt.z),moved:false};lbl();renderer.domElement.style.cursor='grabbing';return true},
-  move(e){if(B&&B.type==='free')return prev&&prev.move(e);if(!D)return;const pt=new V3();if(!ray(e).ray.intersectPlane(D.pl,pt))return;
+  move(e){if(window.FORGE&&FORGE.dragging)return FORGE.dragMove(e);if(B&&B.type==='free')return prev&&prev.move(e);if(!D)return;const pt=new V3();if(!ray(e).ray.intersectPlane(D.pl,pt))return;
    D.o.userData.base.x=pt.x+D.off.x;D.o.userData.base.z=pt.z+D.off.z;D.moved=true},
-  up(e){if(B&&B.type==='free')return prev?prev.up(e):false;const d=D;D=null;renderer.domElement.style.cursor='';if(!d)return false;if(!d.moved)return false;
+  up(e){if(window.FORGE&&FORGE.dragging)return FORGE.dragUp(e);if(B&&B.type==='free')return prev?prev.up(e):false;const d=D;D=null;renderer.domElement.style.cursor='';if(!d)return false;if(!d.moved)return false;
    const o=d.o,slot=o.userData.slot,h=o.userData.home,dist=Math.hypot(o.userData.base.x-h.x,o.userData.base.z-h.z);
    if(dist>tol()){snd('place');return true}
    const need=slotReq(T,slot).filter(r=>!placed(B,r));

@@ -68,18 +68,36 @@ function start(slot){if(F.active)cancel(true);const D0=T.derive(B);let obj=null;
  F.active=true;F.done=false;snd('click');renderPanel();setHint();loop();
  if(F.pieces.length===1)toast(`<i class=i-info></i> ${esc(glossName(F.label))} bitta yaxlit qismdan iborat — uni joyiga qo'ying`,2400)}
 function blockers(p){return p.before.map(i=>F.pieces[i]).filter(q=>!q.placed)}
-function place(p){if(!p||p.placed||p.moving)return;const bl=blockers(p);
+function place(p){if(!p||p.placed||p.moving)return;const bl=blockers(p).filter(q=>!q.moving);
  if(bl.length){snd('err');toast(`<i class=i-warn></i> Avval ichkaridagi qismni qo'ying: ${esc(bl.map(q=>q.name).join(', '))} — «${esc(p.name)}» uni yopib qo'yadi`,3000);return}
  p.moving={t:0,t0:performance.now(),from:p.P.position.clone()};snd('place')}
-function pick(e){if(F.done)return;const o=pickAt(e,F.pr);if(!o)return;let q=o;while(q&&q.userData.pid===undefined)q=q.parent;if(q)place(F.pieces[q.userData.pid])}
-function hover(e){const o=pickAt(e,F.pr);let q=o;while(q&&q.userData.pid===undefined)q=q.parent;const id=q?q.userData.pid:-1;renderer.domElement.style.cursor=id>=0&&!F.pieces[id].placed?'pointer':'';if(id!==F.hoverId){F.hoverId=id;setHint()}}
-function loop(){if(!F.active)return;F.raf=requestAnimationFrame(loop);let moved=false;
+function pick(e){if(F.done)return;const o=pickAt(e,F.pr);if(!o)return;let q=o;while(q&&q.userData.pid===undefined)q=q.parent;if(q)nudge(F.pieces[q.userData.pid])}
+// qismni ko'rsatish: biroz sakraydi va qanday qo'yish aytiladi (o'zi joyiga tushmaydi)
+function nudge(p){if(!p||p.placed)return;const bl=blockers(p);p.bump=performance.now();snd('click');
+ toast(bl.length?`<i class=i-warn></i> Avval ichkaridagi qismni qo'ying: ${esc(bl.map(q=>q.name).join(', '))}`:`<i class=i-pointer></i> «${esc(p.name)}» ni sichqoncha bilan ushlab, ko'k sharpa ustiga sudrang`,2400)}
+// ---- sudrab qo'yish ----
+const DR={p:null,pl:new THREE.Plane(new V3(0,1,0),0),off:new V3()};
+const ftol=()=>Math.max(.7,F.size*.09);
+function dragDown(e){if(!F.active||F.done)return false;const o=pickAt(e,F.pr);let q=o;while(q&&q.userData.pid===undefined)q=q.parent;if(!q)return false;const p=F.pieces[q.userData.pid];if(!p||p.placed||p.moving)return false;
+ const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);DR.pl.constant=-(F.root.position.y+p.P.position.y);const pt=new V3();if(!ray.ray.intersectPlane(DR.pl,pt))return false;
+ DR.p=p;DR.off.set(p.P.position.x-pt.x,0,p.P.position.z-pt.z);DR.moved=false;renderer.domElement.style.cursor='grabbing';snd('click');return true}
+function dragMove(e){const p=DR.p;if(!p)return;const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);const pt=new V3();if(!ray.ray.intersectPlane(DR.pl,pt))return;
+ p.P.position.x=pt.x+DR.off.x;p.P.position.z=pt.z+DR.off.z;p.P.position.y=Math.max(p.off.y,.4*F.size*Math.min(1,Math.hypot(p.P.position.x,p.P.position.z)/(F.size*.6)));DR.moved=true}
+function dragUp(){const p=DR.p;DR.p=null;renderer.domElement.style.cursor='';if(!p)return false;if(!DR.moved)return false;const d=Math.hypot(p.P.position.x,p.P.position.z);
+ if(d>ftol()){p.P.position.y=p.off.y;snd('place');return true}
+ const bl=blockers(p).filter(q=>!q.moving);if(bl.length){F.err=(F.err||0)+1;p.moving=null;snd('err');toast(`<i class=i-warn></i> Avval ichkaridagi qismni qo'ying: ${esc(bl.map(q=>q.name).join(', '))} — «${esc(p.name)}» uni yopib qo'yadi`,3000);p.back={t0:performance.now(),from:p.P.position.clone()};return true}
+ place(p);return true}
+function hover(e){const o=pickAt(e,F.pr);let q=o;while(q&&q.userData.pid===undefined)q=q.parent;const id=q?q.userData.pid:-1;renderer.domElement.style.cursor=DR.p?'grabbing':id>=0&&!F.pieces[id].placed?'grab':'';if(id!==F.hoverId){F.hoverId=id;setHint()}}
+function loop(){if(!F.active)return;F.raf=requestAnimationFrame(loop);let moved=false;const now=performance.now();
+ for(const p of F.pieces){if(p.back){const t=Math.min(1,(now-p.back.t0)/450),e=1-Math.pow(1-t,3);p.P.position.lerpVectors(p.back.from,p.off,e);if(t>=1)p.back=null}
+  if(p.bump&&!p.placed&&p!==DR.p&&!p.back){const t=(now-p.bump)/600;if(t<1)p.P.position.y=p.off.y+Math.sin(Math.PI*t)*Math.max(.8,F.size*.12);else{p.P.position.y=p.off.y;p.bump=0}}}
  for(const p of F.pieces){if(!p.moving)continue;moved=true;const m=p.moving;m.t=Math.min(1,(performance.now()-m.t0)/550);const e=1-Math.pow(1-m.t,3);p.P.position.lerpVectors(m.from,new V3(),e);p.P.position.y+=Math.sin(Math.PI*m.t)*Math.max(2,F.size*.35);
-  if(m.t>=1){p.P.position.set(0,0,0);p.moving=null;p.placed=true;snd('screw');renderPanel();setHint();if(F.pieces.every(x=>x.placed))finish()}}
+  if(m.t>=1){p.P.position.set(0,0,0);p.moving=null;p.placed=true;snd('screw');renderPanel();setHint();if(F.pieces.every(x=>x.placed)&&!F.done)finish()}}
  // qism nomlari (yorliqlar)
  const r=$('view').getBoundingClientRect(),v=new V3();let h='';const nx=nextPiece();
  for(const p of F.pieces){if(p.placed&&!F.done)continue;const b=new THREE.Box3().setFromObject(p.P);if(b.isEmpty())continue;v.set((b.min.x+b.max.x)/2,b.max.y+.4,(b.min.z+b.max.z)/2).project(camera);if(v.z>1)continue;
-  const x=(v.x+1)/2*r.width,y=(1-v.y)/2*r.height,cl=p.placed?'done':p===nx?'next':blockers(p).length?'lock':'';h+=`<div class="fLbl ${cl}" style="left:${x}px;top:${y}px">${esc(p.name)}</div>`}
+  const x=(v.x+1)/2*r.width,y=(1-v.y)/2*r.height,dd=p===DR.p?Math.hypot(p.P.position.x,p.P.position.z):-1,cl=dd>=0?(dd<=ftol()?'done':'next'):p.placed?'done':p===nx?'next':blockers(p).length?'lock':'';
+  h+=`<div class="fLbl ${cl}" style="left:${x}px;top:${y}px">${dd>=0?(dd<=ftol()?"Qo'yib yuboring — joyiga tushadi":`Joyigacha ${fmt(dd*10)} mm`):esc(p.name)}</div>`}
  if(F.lbl)F.lbl.innerHTML=h}
 function nextPiece(){return F.pieces.filter(p=>!p.placed&&!p.moving&&!blockers(p).length).sort((a,b)=>(a.ord==null?99:a.ord)-(b.ord==null?99:b.ord)||a.vol-b.vol)[0]}
 function finish(){F.done=true;if(F.ghost)F.ghost.visible=false;snd('ok');toast(`<i class=i-ok></i> ${esc(glossName(F.label))} tayyor — modelga o'rnatildi`,2200);const slot=F.slot;setTimeout(()=>{if(F.slot!==slot)return;cleanup();install(slot)},650)}
@@ -88,14 +106,14 @@ function cleanup(){cancelAnimationFrame(F.raf);if(F.root){scene.remove(F.root);F
 function cancel(silent){if(!F.active)return;cleanup();if(model)fitCamera(model.userData.size||20);if(!silent){renderPanel();setHint();snd('place')}}
 function panel(){const g=GLOSS[F.label]||{n:F.label,en:'',w:''},n=F.pieces.length,done=F.pieces.filter(p=>p.placed).length,nx=nextPiece();
  const cat=Object.keys(T.spec).find(c=>T.spec[c].g===F.label||(F.label==='battery'&&c==='bat'));
- return`<h2><i class=i-wrench></i> Yasash: ${esc(g.n)}</h2><p class="intro">${esc(g.w)} Detal ${n} qismdan iborat. Qismni stolda yoki ro'yxatda bosing — u joyiga tushadi. Ichkaridagi qismlar birinchi: tashqi qism ularni yopib qo'yadi.</p>
+ return`<h2><i class=i-wrench></i> Yasash: ${esc(g.n)}</h2><p class="intro">${esc(g.w)} Detal ${n} qismdan iborat. Har bir qismni stoldan <b>sichqoncha bilan ushlab, ko'k sharpa ustiga sudrang</b> — yaqinlashganda joyiga tushadi. Ichkaridagi qismlar birinchi: tashqi qism ularni yopib qo'yadi.</p>
  <div class="card"><h3><i class=i-layers></i> Qismlar · ${done} / ${n}</h3><div class="fProg"><i style="width:${done/n*100}%"></i></div>
  <div class="fList">${F.pieces.map((p,i)=>{const bl=blockers(p),cl=p.placed?'done':p===nx?'next':'';return`<button class="fItem ${cl}" data-fp="${i}"><span class="n">${p.placed?IC('ok'):i+1}</span><span><b>${esc(p.name)}</b><small>${p.placed?'joyida':bl.length?'avval: '+esc(bl.map(q=>q.name).join(', ')):p===nx?'keyingi — shuni qo\'ying':'qo\'yish mumkin'}</small></span></button>`}).join('')}</div></div>
  ${cat?`<div class="card"><h3><i class=i-ruler></i> Siz belgilagan o'lchamlar</h3><div class="info" style="border:0">${T.spec[cat].f.map(f=>`<span>${esc(f.l)}</span><b>${f.type==='sel'?esc(f.o[B.p[cat][f.k]]):f.type==='bool'?(B.p[cat][f.k]?'ha':"yo'q"):fmt(B.p[cat][f.k],f.step<1?1:0)+' '+esc(f.u||'')}</b>`).join('')}</div><p class="note">O'lchamni o'zgartirish uchun yasashni bekor qilib, bosqich panelida parametrlarni tahrirlang.</p></div>`:''}
  <div class="row"><button class="btn" id="fCancel"><i class=i-back></i> Bekor qilish</button></div>`}
-function bind(P){P.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>place(F.pieces[+b.dataset.fp]));const c=P.querySelector('#fCancel');if(c)c.onclick=()=>cancel()}
+function bind(P){P.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>nudge(F.pieces[+b.dataset.fp]));const c=P.querySelector('#fCancel');if(c)c.onclick=()=>cancel()}
 function hint(){const h=F.hoverId>=0&&F.pieces[F.hoverId],nx=nextPiece(),done=F.pieces.filter(p=>p.placed).length;
- return h?`<i class=i-pointer></i> ${esc(h.name)}${h.placed?' — joyida':blockers(h).length?' — avval: '+esc(blockers(h).map(q=>q.name).join(', ')):' — bosing, joyiga qo\'yiladi'}`
+ return h?`<i class=i-pointer></i> ${esc(h.name)}${h.placed?' — joyida':blockers(h).length?' — avval: '+esc(blockers(h).map(q=>q.name).join(', ')):' — ushlab, sharpa ustiga sudrang'}`
   :`<i class=i-wrench></i> ${esc(glossName(F.label))}: qismlarni bittalab joyiga qo'ying (${done}/${F.pieces.length})${nx?' · keyingisi: '+esc(nx.name):''}`}
-window.FORGE={get active(){return F.active},start,pick,hover,cancel,panel,bind,hint,_F:F,place};
+window.FORGE={get active(){return F.active},start,pick,hover,cancel,panel,bind,hint,_F:F,place,dragDown,dragMove,dragUp,get dragging(){return!!DR.p}};
 })();
