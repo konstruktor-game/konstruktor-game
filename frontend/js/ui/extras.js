@@ -179,9 +179,9 @@ function objSize(o){const bb=new THREE.Box3();o.updateMatrixWorld(true);o.traver
 // Uslub <html data-ui="..."> orqali; ranglar CSS o'zgaruvchilari bilan, 3D sahna foni va stol ham moslashadi. Tanlov brauzerda saqlanadi.
 (()=>{const LIST=[
  {id:'classic',n:'Klassik',d:"To'q grafit va sariq urg'u (avvalgi)",sw:['#0d121a','#161d28','#ffb020'],bg:'#0e1219'},
- {id:'glass',n:'Glass',d:"Shaffof xira shisha panellar, orqada rangli nur",sw:['#1a2440','#3b2a5c','#ffb020'],bg:'#101626'},
+ {id:'glass',n:'Glass',d:"Shaffof xira shisha panellar, orqada rangli nur (asosiy)",sw:['#1a2440','#3b2a5c','#ffb020'],bg:'#101626'},
  {id:'studio',n:'Studio',d:"Yorug' va toza — Onshape / Figma uslubi, ko'k urg'u",sw:['#e9edf2','#ffffff','#2563eb'],bg:'#e6eaf0',light:true},
- {id:'neon',n:'Neon',d:"To'q kosmik fon, moviy va binafsha nur (asosiy)",sw:['#05060d','#111427','#22d3ee'],bg:'#06070f'}];
+ {id:'neon',n:'Neon',d:"To'q kosmik fon, moviy va binafsha nur",sw:['#05060d','#111427','#22d3ee'],bg:'#06070f'}];
  const css=`
  /* ---- GLASS ---- */
  :root[data-ui=glass]{--p1:rgba(22,28,44,.52);--p2:rgba(255,255,255,.055);--p3:rgba(255,255,255,.085);--p4:rgba(255,255,255,.14);--ln:rgba(255,255,255,.1);--ln2:rgba(255,255,255,.18);--bg2:rgba(8,11,20,.55)}
@@ -224,4 +224,4 @@ function objSize(o){const bb=new THREE.Box3();o.updateMatrixWorld(true);o.traver
  function pick(){const cur=document.documentElement.dataset.ui||'classic';openModal(`<h2>${IC('palette')} Sayt uslubi</h2><p class="note">Har birini bosib, saytning o'zida ko'ring. Tanlovingiz shu brauzerda saqlanadi.</p><div class="uiPick">${LIST.map(t=>`<button data-ui="${t.id}" class="${t.id===cur?'on':''}"><div class="pv" style="background:${t.sw[0]}"><i style="left:8px;top:8px;width:28%;bottom:8px;background:${t.sw[1]}"></i><i style="right:8px;top:8px;width:30%;bottom:8px;background:${t.sw[1]}"></i><i style="left:36%;top:14px;width:24%;height:10px;background:${t.sw[2]}"></i><i style="left:36%;bottom:14px;width:24%;height:22px;background:${t.sw[1]};opacity:.7"></i></div><b>${t.n}</b><small>${t.d}</small></button>`).join('')}</div>`);
   document.querySelectorAll('.uiPick [data-ui]').forEach(b=>b.onclick=()=>{apply(b.dataset.ui);document.querySelectorAll('.uiPick [data-ui]').forEach(x=>x.classList.toggle('on',x===b))})}
  const hb=document.createElement('button');hb.className='hb';hb.id='bUi';hb.title="Sayt uslubi: Klassik, Glass, Studio, Neon";hb.innerHTML=`${IC('palette')}<span>Uslub</span>`;const ref=document.getElementById('bKeys')||document.getElementById('bMute');if(ref)ref.before(hb);hb.onclick=pick;
- let saved='neon';try{saved=localStorage.getItem('konstruktor.ui')||'neon'}catch(e){}apply(saved,true);window.UISTYLE={apply,pick,LIST}})();
+ let saved='glass';try{saved=localStorage.getItem('konstruktor.ui')||'glass'}catch(e){}apply(saved,true);window.UISTYLE={apply,pick,LIST}})();
