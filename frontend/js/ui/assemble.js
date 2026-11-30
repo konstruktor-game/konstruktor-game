@@ -12,21 +12,47 @@
  const tol=()=>Math.max(1.1,(model&&model.userData.size||20)*.04);   // sm: shu masofaga yaqinlashsa joyiga tushadi
  function lbl(){let el=document.getElementById('asmLbl');if(!el){el=document.createElement('div');el.id='asmLbl';el.className='fLbls';const v=$('view');if(v)v.appendChild(el)}return el}
  function burst(p,r0){for(let k=0;k<2;k++){const m=new THREE.Mesh(new THREE.RingGeometry(.92,1,64),new THREE.MeshBasicMaterial({color:k?'#2fcf7a':'#ffc24a',transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.copy(p);m.renderOrder=25;scene.add(m);FX.push({m,t:-k*.12,r0})}}
+ // yo'nalish chizig'i (detaldan sharpagacha) va sharpani yoritish materiali
+ const guideMat=new THREE.LineDashedMaterial({color:'#ffc24a',dashSize:.6,gapSize:.4,depthTest:false,transparent:true,opacity:.9});
+ const hlMat=new THREE.MeshBasicMaterial({color:'#ffc24a',transparent:true,opacity:.55,depthWrite:false}),okMat=new THREE.MeshBasicMaterial({color:'#2fcf7a',transparent:true,opacity:.6,depthWrite:false});
+ let guide=null;function setGuide(a,b,ok){if(!guide){guide=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(),new V3()]),guideMat);guide.renderOrder=26;guide.frustumCulled=false;scene.add(guide)}
+  guide.visible=true;guide.geometry.setFromPoints([a,b]);guide.computeLineDistances();guideMat.color.set(ok?'#2fcf7a':'#ffc24a')}
+ const hideGuide=()=>{if(guide)guide.visible=false};
+ function ghostsOf(slot){return model?model.children.filter(c=>c.userData.goalOf===slot):[]}
+ function paintGhost(slot,mat){for(const g of ghostsOf(slot))g.traverse(m=>{if(m.isMesh||m.isLine)m.material=mat})}
+ const MAG=52; // px: ekranda sharpaga shuncha yaqinlashsa — detal unga «yopishadi»
  let last=0;(function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-last)/1000||0);last=t;
   for(let i=FX.length-1;i>=0;i--){const f=FX[i];f.t+=dt;if(f.t<0)continue;const k=f.t/.7;f.m.scale.setScalar(f.r0*(1+k*1.6));f.m.material.opacity=Math.max(0,1-k);if(k>=1){scene.remove(f.m);f.m.geometry.dispose();f.m.material.dispose();FX.splice(i,1)}}
-  const el=document.getElementById('asmLbl');if(!el)return;if(!D){el.innerHTML='';return}
-  const o=D.o,dist=Math.hypot(o.userData.base.x-o.userData.home.x,o.userData.base.z-o.userData.home.z),p=o.position.clone();p.y+=model.position.y+2;p.project(camera);const r=$('view').getBoundingClientRect();
-  el.innerHTML=p.z<1?`<div class="fLbl ${dist<=tol()?'done':'next'}" style="left:${(p.x+1)/2*r.width}px;top:${(1-p.y)/2*r.height}px">${dist<=tol()?"Qo'yib yuboring — joyiga tushadi":`Joyigacha ${fmt(dist*10)} mm`}</div>`:''})(0);
+  const el=document.getElementById('asmLbl');if(!D){hideGuide();if(el)el.innerHTML='';return}
+  const o=D.o,h=o.userData.home,bs=o.userData.base,my=model.position.y;
+  // detal kerakli balandlikka silliq ko'tariladi (sharpa sathi + g'ildirak bilan qo'shimcha)
+  const ty=D.snap?h.y:h.y+D.lift;bs.y+=(ty-bs.y)*Math.min(1,dt*12);
+  const pw=o.position.clone();pw.y+=my;const hw=h.clone();hw.y+=my;setGuide(pw,hw,D.snap);
+  if(!el)return;const dist=Math.hypot(bs.x-h.x,bs.z-h.z),p=pw.clone();p.y+=Math.max(1.5,(model.userData.size||20)*.05);p.project(camera);const r=$('view').getBoundingClientRect();
+  el.innerHTML=p.z<1?`<div class="fLbl ${D.snap?'done':'next'}" style="left:${(p.x+1)/2*r.width}px;top:${(1-p.y)/2*r.height}px">${D.snap?"Qo'yib yuboring — joyiga tushadi":`Joyigacha ${fmt(dist*10)} mm${Math.abs(D.lift)>.05?` · balandlik ${D.lift>0?'+':''}${fmt(D.lift*10)} mm`:''}`}</div>`:''})(0);
+ function scrOf(v){const r=renderer.domElement.getBoundingClientRect(),q=v.clone().project(camera);return[r.left+(q.x+1)/2*r.width,r.top+(1-q.y)/2*r.height,q.z]}
+ // sudrash paytida g'ildirakcha — detalni tepaga / pastga (kamera yaqinlashmaydi)
+ renderer.domElement.addEventListener('wheel',e=>{if(!D)return;e.preventDefault();e.stopImmediatePropagation();const s=(model&&model.userData.size||20)*.02;D.lift=clamp(D.lift-Math.sign(e.deltaY)*s,-(model.userData.size||20)*.5,(model.userData.size||20)*1.2);
+  D.pl.constant=-(D.o.userData.home.y+D.lift+model.position.y)},{passive:false,capture:true});
  window.DRAGHOOK={
   down(e){if(window.FORGE&&FORGE.active)return FORGE.dragDown(e);if(B&&B.type==='free')return prev?prev.down(e):false;if(!active()||!model)return false;
    let o=pickAt(e,model);while(o&&!o.userData.tray)o=o.parent;if(!o||!o.userData.tray)return false;
-   const pl=new THREE.Plane(new V3(0,1,0),-(o.userData.base.y+model.position.y)),pt=new V3();if(!ray(e).ray.intersectPlane(pl,pt))return false;
-   D={o,pl,off:new V3(o.userData.base.x-pt.x,0,o.userData.base.z-pt.z),moved:false};lbl();renderer.domElement.style.cursor='grabbing';return true},
+   // tekislik — sharpa balandligida: detal sichqoncha ortidan sharpa bilan bir sathda yuradi
+   const h=o.userData.home,pl=new THREE.Plane(new V3(0,1,0),-(h.y+model.position.y)),pt=new V3();if(!ray(e).ray.intersectPlane(pl,pt))return false;
+   const bs=o.userData.base,c=new V3(bs.x,0,bs.z);
+   // detal ushlangan joyi (kursor) ostida qolsin: ushlangan nuqtaning sharpa sathiga proyeksiyasi
+   D={o,pl,off:new V3(c.x-pt.x,0,c.z-pt.z),moved:false,lift:0,snap:false,slot:o.userData.slot};
+   if(Math.hypot(D.off.x,D.off.z)>(model.userData.size||20)*.6)D.off.set(0,0,0);
+   paintGhost(D.slot,hlMat);lbl();renderer.domElement.style.cursor='grabbing';snd('click');return true},
   move(e){if(window.FORGE&&FORGE.dragging)return FORGE.dragMove(e);if(B&&B.type==='free')return prev&&prev.move(e);if(!D)return;const pt=new V3();if(!ray(e).ray.intersectPlane(D.pl,pt))return;
-   D.o.userData.base.x=pt.x+D.off.x;D.o.userData.base.z=pt.z+D.off.z;D.moved=true},
-  up(e){if(window.FORGE&&FORGE.dragging)return FORGE.dragUp(e);if(B&&B.type==='free')return prev?prev.up(e):false;const d=D;D=null;renderer.domElement.style.cursor='';if(!d)return false;if(!d.moved)return false;
-   const o=d.o,slot=o.userData.slot,h=o.userData.home,dist=Math.hypot(o.userData.base.x-h.x,o.userData.base.z-h.z);
-   if(dist>tol()){snd('place');return true}
+   const bs=D.o.userData.base,h=D.o.userData.home;bs.x=pt.x+D.off.x;bs.z=pt.z+D.off.z;D.moved=true;
+   // magnit: kursor ekranda sharpaga yaqin bo'lsa — detal sharpaga yopishadi
+   const hw=h.clone();hw.y+=model.position.y;const[sx,sy,sz]=scrOf(hw),near=sz<1&&Math.hypot(e.clientX-sx,e.clientY-sy)<MAG;
+   const was=D.snap;D.snap=near||Math.hypot(bs.x-h.x,bs.z-h.z)<=tol();if(D.snap){bs.x=h.x;bs.z=h.z}
+   if(D.snap!==was){paintGhost(D.slot,D.snap?okMat:hlMat);if(D.snap)snd('click',.6)}},
+  up(e){if(window.FORGE&&FORGE.dragging)return FORGE.dragUp(e);if(B&&B.type==='free')return prev?prev.up(e):false;const d=D;D=null;hideGuide();renderer.domElement.style.cursor='';if(!d)return false;if(!d.moved){rebuild();return false}
+   const o=d.o,slot=o.userData.slot,h=o.userData.home;
+   if(!d.snap){snd('place');rebuild();return true}
    const need=slotReq(T,slot).filter(r=>!placed(B,r));
    if(need.length){stat().err++;saveLocal();toast(`${IC('warn')} Avval tayanch detalni joyiga qo'ying: ${esc(need.map(r=>glossName(slotLabel(T,r))).slice(0,3).join(', '))}`,2800);snd('err');rebuild();return true}
    pushUndo();B.pl=B.pl||{};B.pl[slot]=true;const p=h.clone();p.y+=model.position.y+.05;const bb=new THREE.Box3().setFromObject(o),s=bb.getSize(new V3());burst(p,Math.max(.8,Math.max(s.x,s.z)*.6));
