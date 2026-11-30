@@ -42,8 +42,8 @@ $('bMute').onclick=()=>{window.MUTE=!window.MUTE;$('bMute').innerHTML=IC(window.
 
 // ---------------- bosqichlar ----------------
 function stepStatus(s){if(s.kind==='wiring'){const W=wcheck(B);return{done:W.total>0&&W.complete&&!Object.values(W.st).includes('bad')&&!W.fatal.length,pg:W.total?`${W.connected}/${W.total}`:''}}
- if(s.slots){const L=s.slots(B),n=L.filter(x=>B.inst[x]).length;return{done:L.length>0&&n===L.length,pg:L.length?`${n}/${L.length}`:''}}
- if(s.kind==='check'){const I=T.issues(B,D||T.derive(B)),built=T.steps.every(x=>!x.slots||x.kind==='paint'||x.slots(B).every(y=>B.inst[y]));return{done:built&&!I.some(i=>i.lvl==='bad'),pg:''}}
+ if(s.slots){const L=s.slots(B),n=L.filter(x=>placed(B,x)).length;return{done:L.length>0&&n===L.length,pg:L.length?`${n}/${L.length}`:''}}
+ if(s.kind==='check'){const I=T.issues(B,D||T.derive(B)),built=T.steps.every(x=>!x.slots||x.kind==='paint'||x.slots(B).every(y=>placed(B,y)));return{done:built&&!I.some(i=>i.lvl==='bad'),pg:''}}
  if(s.kind==='test')return{done:!!(B.passed&&B.passed[B.type]),pg:''};return{done:false,pg:''}}
 function renderSteps(){const sts=T.steps.map(stepStatus),dn=sts.filter(x=>x.done).length;$('steps').innerHTML=`<div class="stHead">${esc(T.name)}</div><div class="stProg" title="${dn} / ${T.steps.length} bosqich"><i style="width:${dn/T.steps.length*100}%"></i></div>`+T.steps.map((s,i)=>{const st=sts[i];
  return `<button class="st ${i===stepIdx?'on':''} ${st.done?'done':''}" data-i="${i}" title="${esc(s.t)}"><span class="n">${st.done?IC('check'):i+1}</span><span>${IC(s.ic)} ${esc(s.t)}</span><span class="pg">${st.pg}</span></button>`}).join('');
@@ -144,7 +144,7 @@ function cleanup(){const all=new Set();for(const s of T.steps)if(s.slots)for(con
 
 // ---------------- o'rnatish ----------------
 function correctDir(i){const q=D.mot.find(m=>m.i==i);if(!q)return'CW';return B.rev?(q.dir==='CW'?'CCW':'CW'):q.dir}
-function install(slot,quiet){if(B.inst[slot])return;if(!quiet)pushUndo();const m=slot.match(T.propSlot||/^$/);if(m&&B.type==='copter')B.dirs[m[1]]=propTool;B.inst[slot]=true;if(T.onInstall)T.onInstall(slot);
+function install(slot,quiet){if(B.inst[slot])return;if(!quiet)pushUndo();const m=slot.match(T.propSlot||/^$/);if(m&&B.type==='copter')B.dirs[m[1]]=propTool;B.inst[slot]=true;if(T.onInstall)T.onInstall(slot);if(asmOn(B)&&!quiet)setTimeout(()=>toast(`${IC('pointer')} ${esc(glossName(slotLabel(T,slot)))} stolga qo'yildi — sichqoncha bilan sudrab, sariq sharpa ko'rsatgan joyga olib boring`,3600),700);
  if(!quiet){snd('screw');rebuild();animateDrop(slot);saveLocal();renderPanel();setHint();const L=activeSlots();if(L.every(x=>B.inst[x])){snd('ok');toast("<i class=i-ok></i> Bosqich yig'ildi")}}}
 function autoInstall(){pushUndo();const L=activeSlots();for(let k=0;k<L.length+1;k++)for(const x of L)if(!B.inst[x]&&slotAvailable(B,T,x)){const m=x.match(T.propSlot||/^$/);if(m&&B.type==='copter')B.dirs[m[1]]=correctDir(m[1]);B.inst[x]=true}
  snd('screw');commit();setHint();for(const x of L)animateDrop(x)}

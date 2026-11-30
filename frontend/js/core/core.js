@@ -168,16 +168,19 @@ const ghostEdge=new THREE.LineBasicMaterial({color:'#9fe0ff',transparent:true,op
 let model=null,modelObjs={},modelGhosts=[],explode=0,explodeT=0,dropAnim=[],spinners=[];
 const slotKey=s=>s.replace(/\d+$/,'#');
 function slotReq(T,slot){const r=T.req&&(T.req[slot]||T.req[slotKey(slot)]);if(!r)return[];const num=(slot.match(/\d+$/)||[''])[0];return(Array.isArray(r)?r:[r]).map(x=>x.replace('#',num))}
-function slotAvailable(B,T,slot){return slotReq(T,slot).every(r=>B.inst[r])}
+// placed: detal yasalgan VA joyiga qo'yilgan (yig'ish rejimida); eski loyihalarda — faqat yasalgan
+const asmOn=B=>!!B&&!!B.asm&&B.type!=='free';
+function placed(B,s){return!!B.inst[s]&&(!asmOn(B)||!!(B.pl&&B.pl[s]))}
+function slotAvailable(B,T,slot){return slotReq(T,slot).every(r=>placed(B,r))}
 function slotLabel(T,slot){return(T.labels&&(T.labels[slot]||T.labels[slotKey(slot)]))||slot}
 function buildModel(B,activeSlots,step){
  if(model){scene.remove(model);model.traverse(o=>{if(o.userData.dispose&&o.geometry)o.geometry.dispose()})}
  model=new THREE.Group();modelObjs={};modelGhosts=[];spinners=[];
- const T=TYPES[B.type],D=T.derive(B);
+ const T=TYPES[B.type],D=T.derive(B),tray=[];
  const ctx={B,D,step,
   inst:s=>!!B.inst[s],
   add(slot,obj,ex=[0,0,0]){obj.userData.slot=slot;obj.userData.label=slotLabel(T,slot);obj.userData.base=obj.position.clone();obj.userData.ex=new V3(...ex);
-   if(B.inst[slot]){if(B.burnt&&B.burnt[slot]){obj.userData.burnt=true;obj.traverse(o=>{if(o.isMesh)o.material=MAT('burnt',()=>new THREE.MeshStandardMaterial({color:'#1b1512',roughness:1,metalness:0,emissive:'#3a0d00',emissiveIntensity:.35}))})}model.add(obj);modelObjs[slot]=obj;return obj}
+   if(B.inst[slot]){if(B.burnt&&B.burnt[slot]){obj.userData.burnt=true;obj.traverse(o=>{if(o.isMesh)o.material=MAT('burnt',()=>new THREE.MeshStandardMaterial({color:'#1b1512',roughness:1,metalness:0,emissive:'#3a0d00',emissiveIntensity:.35}))})}model.add(obj);modelObjs[slot]=obj;if(asmOn(B)&&!(B.pl&&B.pl[slot])&&step!=='inspect'&&step!=='test')tray.push(obj);return obj}
    if(activeSlots&&activeSlots.includes(slot)&&slotAvailable(B,T,slot)){obj.userData.ghost=true;
     obj.traverse(o=>{if(o.isMesh){o.material=ghostMat;o.castShadow=false;o.receiveShadow=false;const eg=new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry,30),ghostEdge);eg.userData.dispose=true;o.add(eg)}});
     model.add(obj);modelGhosts.push(obj);return obj}
@@ -185,17 +188,26 @@ function buildModel(B,activeSlots,step){
   deco(obj){model.add(obj);return obj},
   spin(obj,dir){spinners.push({o:obj,d:dir});return obj}};
  T.build(B,D,ctx);
+ if(tray.length)layoutTray(tray);
  scene.add(model);
  // detal yer ostiga tushib qolmasin (masalan, kater parragi korpusdan pastda)
  {const b0=new THREE.Box3().setFromObject(model);model.position.y=b0.isEmpty()?0:Math.max(0,-b0.min.y)}
  const bb=new THREE.Box3().setFromObject(model),sz=bb.isEmpty()?new V3(20,10,20):bb.getSize(new V3());model.userData.size=Math.max(sz.x,sz.z,sz.y*1.5,12);
  contact.scale.set(Math.max(sz.x,8)*1.35,Math.max(sz.z,8)*1.35,1);if(!contact.parent)scene.add(contact);if(Math.abs((model.userData.lastFit||0)-model.userData.size)>2){model.userData.lastFit=model.userData.size;fitLights(model.userData.size)}
  return{model,D}}
+// stol: joyiga qo'yilmagan detallar model yonida qator bo'lib yotadi; asl joyida sariq sharpa
+const trayGoalMat=new THREE.MeshBasicMaterial({color:'#ffc24a',transparent:true,opacity:.26,depthWrite:false});
+function layoutTray(tray){const keep=new Set(tray),bb=new THREE.Box3();for(const o of model.children)if(!keep.has(o))bb.expandByObject(o);if(bb.isEmpty())bb.set(new V3(-5,0,-5),new V3(5,5,5));
+ const gap=Math.max(1.2,(bb.max.x-bb.min.x)*.06);let x=bb.max.x+gap*2,z0=bb.min.z,z=z0,colW=0;const zMax=Math.max(bb.max.z,z0+12);
+ for(const o of tray){const home=o.userData.base.clone();const gh=o.clone(true);gh.traverse(m=>{m.userData={};if(m.isMesh||m.isLine){m.material=trayGoalMat;m.castShadow=false;m.receiveShadow=false}});gh.position.copy(home);gh.userData.goalOf=o.userData.slot;model.add(gh);
+  o.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o),s=b.getSize(new V3());if(z+s.z>zMax&&z>z0){x+=colW+gap;z=z0;colW=0}
+  const p=new V3(x+s.x/2-(b.min.x+b.max.x)/2+o.position.x,o.position.y-b.min.y,z+s.z/2-(b.min.z+b.max.z)/2+o.position.z);o.userData.home=home;o.userData.tray=true;o.userData.base.copy(p);o.position.copy(p);z+=s.z+gap;colW=Math.max(colW,s.x)}
+ trayGoalMat.opacity=.26}
 function animateDrop(slot){const o=modelObjs[slot];if(!o)return;dropAnim.push({o,t:0,from:o.userData.base.y+Math.max(6,(model.userData.size||20)*.25)})}
 function modelTick(dt,time){
  explode+=(explodeT-explode)*Math.min(1,dt*5);
  for(const s in modelObjs){const o=modelObjs[s];if(!dropAnim.some(a=>a.o===o))o.position.copy(o.userData.base).addScaledVector(o.userData.ex,explode)}
- for(const o of modelGhosts)o.position.copy(o.userData.base).addScaledVector(o.userData.ex,explode);ghostMat.opacity=.2+.15*Math.sin(time*4);
+ for(const o of modelGhosts)o.position.copy(o.userData.base).addScaledVector(o.userData.ex,explode);ghostMat.opacity=.2+.15*Math.sin(time*4);trayGoalMat.opacity=.18+.14*Math.sin(time*4.5);
  for(let i=dropAnim.length-1;i>=0;i--){const a=dropAnim[i];a.t+=dt*2.6;const k=Math.min(1,a.t),e=1-Math.pow(1-k,3);a.o.position.copy(a.o.userData.base).addScaledVector(a.o.userData.ex,explode);a.o.position.y=lerp(a.from,a.o.position.y,e);if(k>=1)dropAnim.splice(i,1)}
  for(const s of spinners){if(s.o.userData.spinZ)s.o.rotation.z+=dt*(window.SPIN_SPEED||1.2)*s.d;else s.o.rotation.y+=dt*(window.SPIN_SPEED||1.2)*s.d}}
 
@@ -204,10 +216,10 @@ function modelTick(dt,time){
 // Sim turlari: bat+/bat-, cap+/cap-, p5 (faqat 5V), p5t (5–36V), p9 (9V), gnd, tx, rx, sa (SmartAudio), sig, motor, plug, servo.
 const PWR=['bat+','cap+','p5','p5t','p9'],GNDK=['bat-','cap-','gnd'],PWRPAD=['vbat','5v','9v'];
 function wcheck(B){const T=TYPES[B.type],W=T.wiring(B),pads={};
- for(const b of W.boards)if(B.inst[b.need])for(const p of b.pads)pads[p.id]=Object.assign({board:b.id},p);
+ for(const b of W.boards)if(placed(B,b.need))for(const p of b.pads)pads[p.id]=Object.assign({board:b.id},p);
  const st={},why={},issues=[],fatal=[],burned=new Set(),works={},uart={},add=(lvl,t,y)=>issues.push({lvl,t,why:y});
  let total=0,connected=0,correct=0;
- const comps=W.comps.filter(c=>B.inst[c.need]);
+ const comps=W.comps.filter(c=>placed(B,c.need));
  // UART qurilmalar uchun port raqami
  const uartUse={};
  for(const c of comps){for(const w of c.wires){total+=c.opt?0:1;const pid=B.wires[w.id],pad=pid&&pads[pid];
@@ -250,7 +262,7 @@ function cloneB(b){return JSON.parse(JSON.stringify(b))}
 function pushUndo(){undoStack.push(JSON.stringify(B));if(undoStack.length>80)undoStack.shift();redoStack.length=0}
 function newProject(type,preset){const T=TYPES[type],pid=preset&&T.presets[preset]?preset:T.defPreset,pr=T.presets[pid];
  return{v:2,type,name:pr.name,preset:pid,p:cloneB(pr.p),inst:{},wires:{},dirs:{},rev:false,col:cloneB(T.colors),fin:'gloss',
-  env:{alt:0,temp:20},purpose:pr.purpose||T.defPurpose,prices:{},notes:'',step:0,id:null,pub:false,savedAt:Date.now()}}
+  env:{alt:0,temp:20},asm:type!=='free',pl:{},purpose:pr.purpose||T.defPurpose,prices:{},notes:'',step:0,id:null,pub:false,savedAt:Date.now()}}
 function saveLocal(){try{B.savedAt=Date.now();localStorage.setItem(LS_KEY,JSON.stringify(B))}catch(e){}}
 function loadLocal(){try{const b=JSON.parse(localStorage.getItem(LS_KEY));if(b&&b.v===2&&TYPES[b.type])return migrate(b)}catch(e){}return null}
 // yangi parametrlar qo'shilganda eski loyihalar buzilmasligi uchun shablondan to'ldiramiz

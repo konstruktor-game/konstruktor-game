@@ -68,7 +68,7 @@ const LAKE={x:-62,z:72,r:38},ARENA={x:40,z:-30,s:5,line:1.6,obs:[]};
 
 // Modelni faqat o'rnatilgan detallar bilan qurish (sinov uchun)
 function buildStatic(B){const T=TYPES[B.type],D=T.derive(B),g=new THREE.Group(),sp=[];
- const ctx={B,D,step:'test',inst:s=>!!B.inst[s],add(slot,o){if(B.inst[slot]){g.add(o);o.userData.slot=slot;return o}return null},deco(o){g.add(o);return o},spin(o,d){sp.push({o,d});return o}};
+ const ctx={B,D,step:'test',inst:s=>placed(B,s),add(slot,o){if(placed(B,slot)){g.add(o);o.userData.slot=slot;return o}return null},deco(o){g.add(o);return o},spin(o,d){sp.push({o,d});return o}};
  T.build(B,D,ctx);g.userData.spinners=sp;return{g,D}}
 
 const KEYS={};addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;KEYS[e.code]=true;if(SIM&&SIM.on&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()});
@@ -77,7 +77,7 @@ const STK={l:{x:0,y:0},r:{x:0,y:0}};
 
 // Sinov oldidan tekshiruv: nima ishlaydi, nima ishlamaydi va nima uchun
 function preflight(B){const T=TYPES[B.type],D=T.derive(B),WC=wcheck(B),miss=[];
- for(const s of T.steps)if(s.slots&&s.kind!=='paint')for(const sl of s.slots(B))if(!B.inst[sl])miss.push(slotLabel(T,sl));
+ for(const s of T.steps)if(s.slots&&s.kind!=='paint')for(const sl of s.slots(B))if(!placed(B,sl))miss.push(slotLabel(T,sl));
  const r={T,D,WC,miss,fatal:WC.fatal.slice(),notes:[],ok:true};
  {const bu=Object.keys(B.burnt||{}).filter(k=>B.burnt[k]&&B.inst[k]);if(bu.length){r.ok=false;r.burnt=bu;r.block=`Kuygan detal: ${bu.map(k=>GLOSS[slotLabel(T,k)]?GLOSS[slotLabel(T,k)].n:k).join(', ')}. Qisqa tutashuvdan keyin u ishlamaydi — yangisini yasab o'rnating.`;return r}}
  if(miss.length){r.ok=false;r.block=`Yig'ish tugallanmagan: ${[...new Set(miss)].map(k=>GLOSS[k]?GLOSS[k].n:k).join(', ')} o'rnatilmagan.`;return r}
