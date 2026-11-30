@@ -108,7 +108,7 @@ function loop(){if(!F.active)return;F.raf=requestAnimationFrame(loop);let moved=
   h+=`<div class="fLbl ${cl}" style="left:${x}px;top:${y}px">${dd>=0?(dd<=ftol()?"Qo'yib yuboring — joyiga tushadi":`Joyigacha ${fmt(dd*10)} mm`):esc(p.name)}</div>`}
  if(F.lbl)F.lbl.innerHTML=h}
 function nextPiece(){return F.pieces.filter(p=>!p.placed&&!p.moving&&!blockers(p).length).sort((a,b)=>(a.ord==null?99:a.ord)-(b.ord==null?99:b.ord)||a.vol-b.vol)[0]}
-function finish(){F.done=true;if(F.ghost)F.ghost.visible=false;snd('ok');toast(`<i class=i-ok></i> ${esc(glossName(F.label))} tayyor — modelga o'rnatildi`,2200);const slot=F.slot;setTimeout(()=>{if(F.slot!==slot)return;cleanup();install(slot)},650)}
+function finish(){F.done=true;if(F.ghost)F.ghost.visible=false;snd('ok');toast(`<i class=i-ok></i> ${esc(glossName(F.label))} tayyor — modelga o'rnatildi`,2200);const slot=F.slot;setTimeout(()=>{if(F.slot!==slot)return;cleanup();install(slot);if(model)fitCamera(model.userData.size||20)},650)}
 function cleanup(){cancelAnimationFrame(F.raf);hideFG();DR.p=null;if(F.root){scene.remove(F.root);F.root.traverse(o=>{if(o.userData.dispose&&o.geometry)o.geometry.dispose()})}if(F.lbl)F.lbl.remove();
  F.root=F.pr=F.ghost=F.lbl=null;F.pieces=[];F.active=false;F.slot=null;F.hoverId=-1;if(model)model.visible=true;$('tExplode').classList.remove('hidden');renderer.domElement.style.cursor=''}
 function cancel(silent){if(!F.active)return;cleanup();if(model)fitCamera(model.userData.size||20);if(!silent){renderPanel();setHint();snd('place')}}

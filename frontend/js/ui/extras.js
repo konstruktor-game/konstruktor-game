@@ -202,6 +202,8 @@ function objSize(o){const bb=new THREE.Box3();o.updateMatrixWorld(true);o.traver
  :root[data-ui=studio] .st.on:before{background:var(--ac);box-shadow:0 0 10px rgba(37,99,235,.6)}:root[data-ui=studio] .st.on .n{color:#fff}
  :root[data-ui=studio] .tthumb,:root[data-ui=studio] .w3Ic.w3Th{background-color:#dfe5ec}
  :root[data-ui=studio] ::selection{background:var(--ac);color:#fff}
+ :root[data-ui=studio]{--mu:#475569}:root[data-ui=studio] .simCard{background:rgba(255,255,255,.97);color:var(--tx);border-color:var(--ln2);box-shadow:var(--sh)}:root[data-ui=studio] .simCard .note{color:var(--tx2)}
+ :root[data-ui=studio] .toast{background:#fff;color:var(--tx)}:root[data-ui=studio] .hMenu{background:#fff}
  /* ---- NEON ---- */
  :root[data-ui=neon]{--bg:#05060d;--bg2:#080a16;--p1:#0b0d1a;--p2:#10132a;--p3:#171b38;--p4:#212647;--ln:rgba(120,140,255,.12);--ln2:rgba(120,140,255,.22);--tx:#e6ebff;--tx2:#b8c0e6;--mu:#7a84b3;--ac:#22d3ee;--ac-d:#06b6d4;--ac-soft:rgba(34,211,238,.12);--ac2:#a78bfa}
  :root[data-ui=neon] body,:root[data-ui=neon]{background:radial-gradient(800px 500px at 80% -10%,rgba(167,139,250,.18),transparent 60%),radial-gradient(700px 500px at 0% 100%,rgba(34,211,238,.12),transparent 60%),#05060d fixed}

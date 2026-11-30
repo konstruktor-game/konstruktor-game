@@ -7,7 +7,8 @@ const isTouch=matchMedia('(pointer:coarse)').matches;
 let T=null,D=null,stepIdx=0,showLabels=true,showWireStatus=false,propTool='CW',insp=null,rebuildTimer=null,lastEdit=0;
 
 // ---------------- yordamchi UI ----------------
-function toast(t,ms=1800){const d=document.createElement('div');d.className='toast';d.innerHTML=t;document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
+function stackToasts(){let y=68;for(const t of document.querySelectorAll('.toast')){t.style.top=y+'px';y+=t.offsetHeight+8}}
+function toast(t,ms=1800){const ex=[...document.querySelectorAll('.toast')];if(ex.some(x=>x.innerHTML===t))return;if(ex.length>=3)ex[0].remove();const d=document.createElement('div');d.className='toast';d.innerHTML=t;document.body.appendChild(d);stackToasts();setTimeout(()=>{d.remove();stackToasts()},ms)}
 function openModal(html,wide){const b=$('mbox');b.style.maxWidth=wide?'980px':'760px';b.innerHTML='<button class="mclose" id="mClose" aria-label="Yopish"><i class=i-x></i></button>'+html;$('modal').classList.remove('hidden');$('mClose').onclick=closeModal}
 function closeModal(){$('modal').classList.add('hidden');$('mbox').innerHTML=''}
 $('modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeModal()});
@@ -295,7 +296,7 @@ function renderWires(){const box=$('wires');if(step().kind!=='wiring'){box.inner
     ${pad&&showWireStatus&&works&&!bad?`<path class="flow" data-wp="${w.id}" d="${d}" fill="none" stroke="#ffe082" stroke-width="2" stroke-linecap="round"/>`:''}</g>`;
    if(pad)solder+=`<circle cx="${pad.x}" cy="${pad.y}" r="7.5" fill="url(#sold)" stroke="${col}" stroke-width="1.5"/>`;
    const t=short(w.l),pw=tw(t),stc=showWireStatus?(st==='ok'?'#2fcf7a':st==='warn'?'#ffb020':st==='bad'?'#ff3b3b':'#ffffff'):'#ffffff';
-   ends+=`<g class="wend" data-w="${w.id}" data-ok="${esc((w.ok||[]).join(' '))}" data-ax="${a[0]}" data-ay="${a[1]}"><circle cx="${e[0]}" cy="${e[1]}" r="${pad?6:9}" fill="${pad?'transparent':w.col}" stroke="${stc}" stroke-width="2.5"/>
+   ends+=`<g class="wend" data-w="${w.id}" data-ok="${esc((w.ok||[]).join(' '))}" data-wk="${esc(w.kind||'')}" data-ax="${a[0]}" data-ay="${a[1]}"><circle cx="${e[0]}" cy="${e[1]}" r="${pad?6:9}" fill="${pad?'transparent':w.col}" stroke="${stc}" stroke-width="2.5"/>
     ${pad?'':`<g class="lb"><rect x="${e[0]+dx*19-pw/2}" y="${e[1]+dy*19-9.5}" width="${pw}" height="19" rx="5" fill="#0b1118" fill-opacity=".92" stroke="${w.col}" stroke-opacity=".8"/><text x="${e[0]+dx*19}" y="${e[1]+dy*19+4.3}" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">${esc(t)}</text></g>`}<title>${esc(c.label+' — '+w.l)}</title></g>`})}
  s+=wiresSvg+solder+cardsSvg+ends+'<g id="fx"></g></svg>';box.innerHTML=s+`<div class="wzoom"><button data-wz="in" title="Kattalashtirish">+</button><button data-wz="out" title="Kichraytirish">−</button><button data-wz="fit" title="Butun sxema">${IC('orbit')}</button></div>`;const svg=box.querySelector('svg');wzBind(box,svg);
  svg.querySelectorAll('.card').forEach(g=>{g.onmouseenter=()=>svg.querySelectorAll('.wire').forEach(w=>w.classList.add(w.dataset.wc===g.dataset.card?'hl':'dim'));g.onmouseleave=()=>svg.querySelectorAll('.wire').forEach(w=>w.classList.remove('hl','dim'))});
@@ -314,10 +315,11 @@ function wzBind(box,svg){wzApply(svg);const toS=ev=>{const pt=svg.createSVGPoint
  box.querySelectorAll('[data-wz]').forEach(b=>b.onclick=()=>{const m=b.dataset.wz;if(m==='fit'){WZ={x:0,y:0,w:1000,h:660};wzApply(svg)}else wzZoom(svg,m==='in'?1/1.3:1.3);snd('click')})}
 function bindWireDrag(svg,pads){let drag=null;const toSvg=ev=>{const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())};
  const mark=ok=>svg.querySelectorAll('.pad').forEach(g=>{g.classList.remove('ok','no');if(ok&&pads[g.dataset.pad])g.classList.add(ok.includes(g.dataset.pad)?'ok':'no')});
- svg.addEventListener('pointerdown',ev=>{const g=ev.target.closest('.wend');if(!g)return;ev.preventDefault();svg.setPointerCapture(ev.pointerId);
+ svg.addEventListener('pointerdown',ev=>{const g=ev.target.closest('.wend');if(!g)return;ev.preventDefault();try{svg.setPointerCapture(ev.pointerId)}catch(_){}
   drag={g,id:g.dataset.w,a:[+g.dataset.ax,+g.dataset.ay],paths:[...svg.querySelectorAll(`[data-wp="${CSS.escape(g.dataset.w)}"]`)],lb:g.querySelector('.lb'),c:g.querySelector('circle'),c0:[+g.querySelector('circle').getAttribute('cx'),+g.querySelector('circle').getAttribute('cy')]};
   // o'quv rejimi: mos kontaktlar yashil, mos kelmaydiganlari xira (simni ulash qoidasini ko'rsatadi)
-  mark((g.dataset.ok||'').split(' ').filter(Boolean));audioInit()});
+  let ok=(g.dataset.ok||'').split(' ').filter(Boolean);if(!ok.length&&(g.dataset.wk==='tx'||g.dataset.wk==='rx')){const want=g.dataset.wk==='tx'?'rx':'tx';ok=Object.keys(pads).filter(id=>pads[id]&&pads[id].t===want)}
+  mark(ok.length?ok:null);audioInit()});
  svg.addEventListener('pointermove',ev=>{if(!drag)return;const p=toSvg(ev);drag.c.setAttribute('cx',p.x);drag.c.setAttribute('cy',p.y);drag.c.setAttribute('r',9);
   if(drag.lb)drag.lb.setAttribute('transform',`translate(${p.x-drag.c0[0]},${p.y-drag.c0[1]})`);for(const path of drag.paths)path.setAttribute('d',wpath(drag.a,[p.x,p.y]));
   svg.querySelectorAll('.pad .ring').forEach(o=>o.removeAttribute('filter'));const near=nearPad(p,pads);if(near){const el=svg.querySelector(`[data-pad="${CSS.escape(near.id)}"] .ring`);if(el)el.setAttribute('filter','url(#gl)')}});

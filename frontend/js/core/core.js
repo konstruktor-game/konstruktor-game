@@ -134,7 +134,7 @@ function camUpdate(dt){if(!isFinite(orb.r))orb.r=isFinite(orb.tr)?orb.tr:60;if(!
  camera.position.set(orb.tg.x+orb.r*Math.sin(orb.ph)*Math.cos(orb.th),orb.tg.y+orb.r*Math.cos(orb.ph),orb.tg.z+orb.r*Math.sin(orb.ph)*Math.sin(orb.th));camera.lookAt(orb.tg)}
 const contactTex=ctex('contact',128,128,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);r.addColorStop(0,'rgba(0,0,0,.75)');r.addColorStop(.55,'rgba(0,0,0,.3)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h)});
 const contact=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:contactTex,transparent:true,depthWrite:false,opacity:.8}));contact.rotation.x=-Math.PI/2;contact.position.y=.03;contact.renderOrder=1;
-function fitCamera(size){if(!isFinite(size)||size<=0)size=20;orb.tr=clamp(size*1.9+12,28,900);orb.tg.set(0,Math.min(size*.1,14),0)}
+function fitCamera(size){if(!isFinite(size)||size<=0)size=20;orb.tr=clamp(size*1.9+12,28,900);const c=model&&model.userData.center;orb.tg.set(c?c.x:0,Math.min(size*.1,14),c?c.z:0)}
 // soya kamerasi modelga moslanadi: kichik dronda ham soyalar aniq bo'ladi
 function fitLights(size){const s=Math.max(20,size*.85);Object.assign(key.shadow.camera,{left:-s,right:s,top:s,bottom:-s});key.shadow.camera.updateProjectionMatrix();key.shadow.mapSize.set(4096,4096);if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null}}
 const ptrs=new Map();let pinch0=0,downAt=null;
@@ -192,7 +192,7 @@ function buildModel(B,activeSlots,step){
  scene.add(model);
  // detal yer ostiga tushib qolmasin (masalan, kater parragi korpusdan pastda)
  {const b0=new THREE.Box3().setFromObject(model);model.position.y=b0.isEmpty()?0:Math.max(0,-b0.min.y)}
- const bb=new THREE.Box3().setFromObject(model),sz=bb.isEmpty()?new V3(20,10,20):bb.getSize(new V3());model.userData.size=Math.max(sz.x,sz.z,sz.y*1.5,12);
+ const bb=new THREE.Box3().setFromObject(model),sz=bb.isEmpty()?new V3(20,10,20):bb.getSize(new V3());model.userData.size=Math.max(sz.x,sz.z,sz.y*1.5,12);model.userData.center=bb.isEmpty()?new V3():bb.getCenter(new V3());
  contact.scale.set(Math.max(sz.x,8)*1.35,Math.max(sz.z,8)*1.35,1);if(!contact.parent)scene.add(contact);if(Math.abs((model.userData.lastFit||0)-model.userData.size)>2){model.userData.lastFit=model.userData.size;fitLights(model.userData.size)}
  return{model,D}}
 // stol: joyiga qo'yilmagan detallar model yonida qator bo'lib yotadi; asl joyida sariq sharpa
