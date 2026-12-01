@@ -86,7 +86,7 @@ T.build=(B,D,ctx)=>{const p=B.p,c=B.col,X=!!window.XRAY,R=D.R*100,k=R/36,fw=7*k,
   g.add(tagP(cyl(.32*k,.32*k,fh*.9+8*k,mMetal('#d5d9de',.2),0,top+4*k-fh*.4,0,16),'Asosiy val',1));ctx.add('gear',g,[0,4,0])}
  const hy=top+8*k;
  {const g=new THREE.Group();g.add(tagP(cyl(1.6*k,1.6*k,.4*k,mMetal('#9aa3ad',.3),0,top+2.5*k,0,28),'Swashplate',1));for(let i=0;i<3;i++){const a=i/3*Math.PI*2;g.add(tagP(cyl(.12*k,.12*k,3*k,mMetal('#cfd8dc',.2),Math.cos(a)*1.4*k,top+4.1*k,Math.sin(a)*1.4*k,8),'Tortqichlar (linklar)',2))}
-  g.add(tagP(cyl(.62*k,.62*k,1*k,mMetal('#2b2e33',.35),0,hy,0,24),'Rotor boshi (markaz bloki)',3));g.add(tagP(cyl(.5*k,.5*k,.6*k,mMetal('#c0c4c9',.2),0,hy+.7*k,0,16),'Gayka',4));ctx.add('head',g,[0,6,0])}
+  g.add(tagP(cyl(.62*k,.62*k,1*k,mMetal('#2b2e33',.35),0,hy,0,24),'Rotor boshi (markaz bloki)',3));g.add(tagP(cyl(.5*k,.5*k,.6*k,mMetal('#c0c4c9',.2),0,hy+.7*k,0,16),'Gayka',4));for(const sx of[-1,1]){const dm=cyl(.3*k,.3*k,.5*k,mRubber('#1d1d1d'),sx*.62*k,hy,0,16);dm.rotation.z=Math.PI/2;g.add(tagP(dm,'Rezina demferlar',5))}g.add(tagP(cyl(.5*k,.5*k,.12*k,mMetal('#2b2e33',.3),0,hy+.38*k,0,6),'Gayka shaybasi',4));ctx.add('head',g,[0,6,0])}
  {const g=new THREE.Group(),b=+p.rotor.b,ch=p.rotor.ch/10,bm=p.rotor.mat==='cf'?mCarbon(c.blades):mPaint(c.blades,'satin');for(let i=0;i<b;i++){const h=new THREE.Group();h.rotation.y=i/b*Math.PI*2;const s=foilSurface(R-1.5*k,ch,bm);s.position.set(1.5*k+(R-1.5*k)/2,hy,0);h.add(s);
    h.add(box(R*.08,.06,ch*.95,mPaint('#ffeb3b','gloss'),R*.9,hy+.05,0));
    // pichoq ushlagichi (grip): alyuminiy korpus, o'q (spindle), burilish richagi, mahkamlash vinti, pichoq qisqichlari
@@ -96,7 +96,16 @@ T.build=(B,D,ctx)=>{const p=B.p,c=B.col,X=!!window.XRAY,R=D.R*100,k=R/36,fw=7*k,
    g.add(h)}tagRanges(g,[[0,'Asosiy pichoqlar',1]]);const o=ctx.add('blades',g,[0,10,0]);if(o&&ctx.inst('blades'))ctx.spin(g,1)}
  const bl=R*1.08*CLS[p.frame.cls].boom,by=frY+fh*.55,tr=p.tail.d/20;
  {const g=new THREE.Group(),t=cyl(.5*k,.38*k,bl,mPaint(c.boom,'metal'),0,by,fl/2+bl/2-1,16);t.rotation.x=Math.PI/2;g.add(tagP(t,'Dum trubasi',1));
-  g.add(tagP(box(.15*k,4*k,3*k,mPaint(c.canopy,'gloss'),0,by+1.5*k,fl/2+bl-2*k),'Vertikal stabilizator',2));g.add(tagP(box(6*k,.15*k,2.5*k,mPaint(c.canopy,'gloss'),0,by,fl/2+bl*.7),'Gorizontal stabilizator',2));
+  {const fm2=X?MAT('xhf',()=>new THREE.MeshPhysicalMaterial({color:c.frame,transparent:true,opacity:.25,depthWrite:false})):mPaint(c.canopy,'gloss'),th=.16*k,zb=fl/2+bl;
+   // vertikal stabilizator: orqaga qiyshaygan, yumaloq uchli profil (pastki qismi dum rotorini himoya qiladi)
+   const vg=GEO(`hvf${k.toFixed(3)}`,()=>{const sp=new THREE.Shape([[-.6*k,-1.6*k],[2.6*k,-1.6*k],[2.1*k,3.8*k],[1.2*k,4.3*k],[.2*k,3.6*k],[-.6*k,.3*k]].map(q=>new THREE.Vector2(q[0],q[1]))),e=new THREE.ExtrudeGeometry(sp,{depth:th,bevelEnabled:true,bevelThickness:.04*k,bevelSize:.04*k,bevelSegments:2});e.translate(0,0,-th/2);return e});
+   const vf=mesh(vg,fm2,0,by,zb-3.6*k);vf.rotation.y=-Math.PI/2;g.add(tagP(vf,'Vertikal stabilizator',2));
+   // gorizontal stabilizator: trapetsiya, uchlari tor, kichik shayba bilan
+   const hg=GEO(`hhf${k.toFixed(3)}`,()=>{const sp=new THREE.Shape([[-3*k,-1.5*k],[-.8*k,0],[.8*k,0],[3*k,-1.5*k],[3*k,-2.2*k],[-3*k,-2.2*k]].map(q=>new THREE.Vector2(q[0],q[1]))),e=new THREE.ExtrudeGeometry(sp,{depth:th,bevelEnabled:true,bevelThickness:.03*k,bevelSize:.03*k,bevelSegments:2});e.translate(0,0,-th/2);return e});
+   const hf=mesh(hg,fm2,0,by+.1*k,zb-3.2*k);hf.rotation.x=-Math.PI/2;g.add(tagP(hf,'Gorizontal stabilizator',2));
+   // dum trubasi tayanch tortqilari (karbon sterjenlar) va trubadagi qisqich
+   for(const sx of[-1,1])g.add(tagP(wireMesh([[sx*fw*.4,frY+fh*.15,fl*.3],[sx*fw*.3,by-.2*k,fl/2+bl*.5],[0,by-.2*k,fl/2+bl*.62]],'#202226',.07*k),'Dum tayanch sterjenlari',3));
+   const cl=cyl(.62*k,.62*k,.7*k,mMetal('#30343a',.35),0,by,fl/2+.4*k,20);cl.rotation.x=Math.PI/2;g.add(tagP(cl,'Dum trubasi qisqichi',3))}
   g.add(tagP(box(1.2*k,1.4*k,1.6*k,mMetal('#30343a',.35),0,by,fl/2+bl-.5),'Dum reduktori',2));ctx.add('boom',g,[0,0,8])}
  {const g=new THREE.Group(),rg=new THREE.Group();rg.position.set(1.1*k,by,fl/2+bl-.5);rg.rotation.z=Math.PI/2;const sp=new THREE.Group();rg.add(sp);for(let i=0;i<+p.tail.b;i++){const h=new THREE.Group();h.rotation.y=i/p.tail.b*Math.PI*2;h.add(box(tr,.08,Math.max(.5,tr*.22),mPaint(c.blades,'satin'),tr/2+.2,0,0));sp.add(h)}sp.add(cyl(.35*k,.35*k,.5*k,mMetal('#9aa3ad',.3),0,0,0,16));
   g.add(rg);tagRanges(g,[[0,'Dum rotori',1]]);const o=ctx.add('tailr',g,[4,0,4]);if(o&&ctx.inst('tailr'))ctx.spin(sp,3)}

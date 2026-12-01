@@ -88,35 +88,70 @@ T.wiring=B=>({boards:[{id:'pad',label:'Uchirish pulti (12 V)',x:520,y:240,w:240,
  comps:[{id:'xt60',label:"O't oldirgich (igniter)",x:600,y:90,need:'motor',wires:[{id:'ig1',l:'1',col:'#c58a3a',kind:'motor',ok:['CLIP1','CLIP2'],grp:'mig',w:2.5},{id:'ig2',l:'2',col:'#b0702a',kind:'motor',ok:['CLIP2','CLIP1'],grp:'mig',w:2.5}]},
   {id:'key',label:'Xavfsizlik kaliti',x:760,y:560,need:'motor',wires:[{id:'wkey',l:'kalit',col:'#ff9800',kind:'servo',ok:['KEY'],w:3}]}],
  hint:"O't oldirgichning ikki simi pultning ikki qisqichiga ulanadi (qutbi muhim emas). Kalit faqat hamma raketadan 5 m uzoqlashgandan keyin qo'yiladi."});
-// ---------- 3D model (sm), vertikal: y yuqoriga, quyruq y=0 da ----------
+/// ---------- 3D model (sm), vertikal: y yuqoriga, quyruq y=0 da ----------
+// yordamchi: aylanma (lathe) detal — profil [[r,y],...] bo'yicha, keshlanadi
+const lathe=(k,pts,mat,x=0,y=0,z=0,seg=40)=>mesh(GEO('lt'+k,()=>new THREE.LatheGeometry(pts.map(q=>new THREE.Vector2(Math.max(.001,q[0]),q[1])),seg)),mat,x,y,z);
+// kovak halqa/naycha: ichki/tashqi radius, balandlik
+const tube=(k,ri,ro,h,mat,x,y,z,seg=32)=>lathe(`tb${k}${ri.toFixed(3)},${ro.toFixed(3)},${h.toFixed(3)}`,[[ri,0],[ro,0],[ro,h],[ri,h],[ri,0]],mat,x,y,z,seg);
+// yopishtirma yozuv (dekal): shaffof tekstura, korpus bo'ylab vertikal o'qiladi
+const decalTex=(key,col,l1,l2)=>ctex('rdc'+key,128,512,(g,w,h)=>{g.clearRect(0,0,w,h);g.save();g.translate(w/2,h/2);g.rotate(-Math.PI/2);g.textAlign='center';g.fillStyle=col;
+ g.font='bold 62px "Arial Black",Arial,sans-serif';g.fillText(l1,0,6);g.font='bold 30px Arial,sans-serif';g.globalAlpha=.85;g.fillText(l2,0,44);g.restore();
+ g.fillStyle=col;g.globalAlpha=1;g.fillRect(14,24,100,8);g.fillRect(14,h-32,100,8)});
 T.build=(B,D,ctx)=>{const p=B.p,c=B.col,X=!!window.XRAY,R=p.body.d/20,L=p.body.len,Ln=R*2*p.nose.cal,y0=2.2,yTop=y0+L;
  const bm=X?MAT('xrr'+c.body,()=>new THREE.MeshPhysicalMaterial({color:c.body,transparent:true,opacity:.22,depthWrite:false})):p.body.mat==='carbon'?mCarbon('#9aa'):mPaint(c.body,B.fin);
- // korpus: truba + bo'yalgan chiziq
- {const g=new THREE.Group();g.add(tagP(cyl(R,R,L,bm,0,y0+L/2,0,40),'Korpus trubasi',1));g.add(tagP(cyl(R*1.004,R*1.004,L*.06,mPaint(c.accent,'gloss'),0,y0+L*.72,0,40),'Bezak chizig\'i',2));ctx.add('body',g,[0,0,0])}
- {const g=new THREE.Group();if(p.body.lug==='rod'){const lg=cyl(.3,.3,Math.min(6,L*.15),mPlastic('#e0e0e0',.4),R+.3,y0+L*.45,0,12);g.add(tagP(lg,"Yo'naltiruvchi halqa",1))}else for(const yy of[y0+L*.2,y0+L*.6]){g.add(tagP(cyl(.55,.45,.4,mPlastic('#111',.4),R+.2,yy,0,16),'Rels tugmalari',1));g.children[g.children.length-1].rotation.z=Math.PI/2}ctx.add('lug',g,[3,0,0])}
- // burun: aylanma profil (shakli bo'yicha) + yelka
- {const g=new THREE.Group(),N=24,pts=[];for(let i=0;i<=N;i++){const t=i/N,r=p.nose.shape==='cone'?R*t:p.nose.shape==='parab'?R*(2*t-t*t):R*Math.sqrt(t*(2-t));pts.push(new THREE.Vector2(Math.max(.001,r),Ln*(1-t)))}
-  const nm=X?bm:mPaint(c.nose,B.fin),m=new THREE.Mesh(new THREE.LatheGeometry(pts,40),nm);m.position.y=yTop;m.castShadow=true;m.userData.dispose=true;g.add(tagP(m,'Burun konusi',2));
-  g.add(tagP(cyl(R*.93,R*.93,R*1.6,mPlastic('#ddd',.5),0,yTop-R*.8,0,32),'Yelka (korpusga kiradigan qism)',1));if(p.nose.ballast>0)g.add(tagP(cyl(R*.5,R*.5,Math.min(Ln*.3,p.nose.ballast/30+.3),mMetal('#777',.4),0,yTop+Ln*.15,0,16),'Ballast (qo\'rg\'oshin)',1));
+ const dark=mPaint('#15171a','satin'),acc=mPaint(c.accent,'gloss'),ply=mPlastic('#c9a574',.75);
+ // korpus: truba, ajratish choki (parashyut bo'limi), burun tutashuv halqasi, bezak chiziqlari, dekal
+ {const g=new THREE.Group(),ys=y0+L*.58,cb=Math.min(1.4,L*.05);g.add(tagP(cyl(R,R,L,bm,0,y0+L/2,0,48),'Korpus trubasi',1));
+  g.add(tagP(cyl(R*1.004,R*1.004,L*.05,acc,0,y0+L*.76,0,48),'Bezak chizig\'i',2));g.add(tagP(cyl(R*1.004,R*1.004,L*.012,acc,0,y0+L*.83,0,48),'Bezak chizig\'i (ingichka)',2));
+  g.add(tagP(cyl(R*1.012,R*1.012,cb,X?bm:mPaint(c.body,'satin'),0,ys,0,48),'Kupler halqasi (ajratish joyi)',3));
+  for(const sg of[-1,1])g.add(tagP(cyl(R*1.016,R*1.016,.1,dark,0,ys+sg*cb/2,0,48),'Ajratish chizig\'i (parashyut qopqog\'i)',3));
+  g.add(tagP(cyl(R*1.01,R*1.01,.45,dark,0,yTop-.22,0,48),'Burun tutashuv halqasi',3));
+  if(!X){const H=Math.min(L*.42,26),W=Math.min(H*.3,R*2.4),th=Math.min(Math.PI*1.2,W/R),lum=new THREE.Color(c.body).getHSL({h:0,s:0,l:0}).l,tc=lum>.55?c.accent:'#ffffff',kk=`${tc}${p.motor.cls}${p.body.d}`;
+   const dm=MAT('rdm'+kk,()=>new THREE.MeshStandardMaterial({map:decalTex(kk,tc,'RAKETA',`Ø${p.body.d} mm · ${p.motor.cls}`),transparent:true,roughness:.5,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+   const d=mesh(GEO(`rdg${R.toFixed(3)},${H.toFixed(2)},${th.toFixed(3)}`,()=>new THREE.CylinderGeometry(R*1.003,R*1.003,H,40,1,true,-th/2,th)),dm,0,y0+L*.36,0);d.castShadow=false;g.add(tagP(d,'Yorliq (dekal)',4))}
+  ctx.add('body',g,[0,0,0])}
+ // yo'naltiruvchi: halqa (standoff + kovak naycha, sterjen shu orqali o'tadi) yoki rels tugmalari (tanasi + kallagi)
+ {const g=new THREE.Group();if(p.body.lug==='rod'){const h=Math.min(6,L*.15),yy=y0+L*.45,px=R+.85;
+   g.add(tagP(tube('lug',.27,.45,h,mPlastic('#e8e8e8',.4),px,yy-h/2,0,16),"Yo'naltiruvchi halqa",1));g.add(tagP(box(Math.max(.2,px-R-.2),h*.7,.28,mPlastic('#e8e8e8',.4),(R+px-.2)/2-.05,yy,0),'Halqa tayanchi (standoff)',2))}
+  else for(const yy of[y0+L*.2,y0+L*.6]){const b=new THREE.Group();b.add(cyl(.2,.2,.7,mMetal('#9aa0a8',.35),0,0,0,16),cyl(.58,.58,.2,dark,0,.4,0,20));b.rotation.z=-Math.PI/2;b.position.set(R+.15,yy,0);g.add(tagP(b,'Rels tugmalari',1))}
+  ctx.add('lug',g,[3,0,0])}
+ // burun: ogiv/konus/parabolik aylanma profil (loft), yelka, metall uch, ballast
+ {const g=new THREE.Group(),N=56,pts=[],sh=p.nose.shape;for(let i=0;i<=N;i++){const t=i/N,r=sh==='cone'?R*t:sh==='parab'?R*(2*t-t*t):R*Math.sqrt(t*(2-t));pts.push([Math.max(.001,r),Ln*(1-t)])}
+  const nm=X?bm:mPaint(c.nose,B.fin),m=lathe(`nose${sh},${R.toFixed(3)},${Ln.toFixed(3)}`,pts,nm,0,yTop,0,56);g.add(tagP(m,'Burun konusi',2));
+  g.add(tagP(tube('sh',R*.78,R*.93,R*1.6,mPlastic('#d8d8d8',.5),0,yTop-R*1.6,0,36),'Yelka (korpusga kiradigan qism)',1));
+  if(!X){const tr=Math.max(.12,R*.07);g.add(tagP(sph(tr,mMetal('#c9ccd1',.25),0,yTop+Ln-tr*.6,0),'Burun uchi (metall)',3));g.add(tagP(cyl(R*1.006,R*1.006,.35,acc,0,yTop+.18,0,48),'Burun bezagi',3))}
+  if(p.nose.ballast>0)g.add(tagP(cyl(R*.5,R*.5,Math.min(Ln*.3,p.nose.ballast/30+.3),mMetal('#777',.4),0,yTop+Ln*.15,0,24),'Ballast (qo\'rg\'oshin)',1));
   ctx.add('nose',g,[0,8,0])}
- // stabilizatorlar: trapetsiya, ildiz korpusga yopishtirilgan
- {const g=new THREE.Group(),f=p.fins,cr=f.root/10,ct=f.tip/10,s=f.span/10,sw=f.sweep/10,th=f.th/10,fm=X?bm:mPaint(c.fins,B.fin);
-  const sh=new THREE.Shape([[0,0],[0,cr],[s,cr-sw],[s,Math.max(cr-sw-ct,cr-sw-ct)]].map(([x,y])=>new THREE.Vector2(x,y)));const geo=new THREE.ExtrudeGeometry(sh,{depth:th,bevelEnabled:false});geo.translate(0,0,-th/2);
-  for(let k=0;k<+f.n;k++){const a=k/f.n*Math.PI*2,m=new THREE.Mesh(geo,fm);m.castShadow=true;m.userData.dispose=true;const h=new THREE.Group();h.rotation.y=a;m.position.set(R,y0,0);h.add(m);
-   h.add(box(.25,cr*.9,.25,mPlastic('#f5f5dc',.6),R+.12,y0+cr*.45,th/2+.1));g.add(tagP(h,`Stabilizator ${k+1}`,1+k))}
+ // stabilizatorlar: trapetsiya (qiyshiq), faskali qirralar, ildizda epoksid yelim tikuv (fillet)
+ {const g=new THREE.Group(),f=p.fins,cr=f.root/10,ct=f.tip/10,s=f.span/10,sw=f.sweep/10,th=f.th/10,fm=X?bm:mPaint(c.fins,B.fin),bt=Math.min(th*.3,.07),ep=mPlastic('#efe6d0',.6);
+  const geo=GEO(`fin${cr},${ct},${s},${sw},${th}`,()=>{const sp=new THREE.Shape([[-.15,0],[-.15,cr],[s,cr-sw],[s,cr-sw-ct]].map(([x,y])=>new THREE.Vector2(x,y)));
+   const e=new THREE.ExtrudeGeometry(sp,{depth:Math.max(.02,th-2*bt),bevelEnabled:true,bevelThickness:bt,bevelSize:bt*.8,bevelOffset:-bt*.8,bevelSegments:2});e.translate(0,0,-(th-2*bt)/2);return e});
+  for(let k=0;k<+f.n;k++){const a=k/f.n*Math.PI*2,h=new THREE.Group();h.rotation.y=a;h.add(mesh(geo,fm,R,y0,0));
+   for(const sd of[-1,1])h.add(box(.2,cr*.92,.2,ep,R+.1,y0+cr*.46,sd*(th/2+.07)));
+   g.add(tagP(h,`Stabilizator ${k+1}`,1+k))}
   ctx.add('fins',g,[0,-3,0])}
- // dvigatel trubasi, markazlash halqalari, ilgak
+ // dvigatel trubasi, 3 ta markazlash halqasi (fanera), ilgak, dvigatel ushlagich halqasi
  const mr=(+p.motor.mount)/20,ml=D.M.l/10;
- {const g=new THREE.Group();g.add(tagP(cyl(mr+.06,mr+.06,ml+.6,mPlastic('#c8a46a',.7),0,y0+ml/2,0,24),'Dvigatel trubasi',1));for(const yy of[y0+.2,y0+ml*.85]){const r=new THREE.Mesh(new THREE.RingGeometry(mr+.06,R*.97,32),mPlastic('#b48a5c',.7));r.rotation.x=-Math.PI/2;r.position.y=yy;r.userData.dispose=true;g.add(tagP(r,'Markazlash halqalari',2))}
-  g.add(tagP(box(.12,ml*.6,.3,mMetal('#bbb',.3),mr+.12,y0+ml*.4,0),'Dvigatel ilgagi',3));ctx.add('mount',g,[0,-6,0])}
- {const g=new THREE.Group(),md=D.M.d/20;g.add(tagP(cyl(md,md,ml,mPaint('#2e5aa8','satin'),0,y0+ml/2-.6,0,28),'Dvigatel korpusi (yoqilg\'i ichida)',1));g.add(tagP(cyl(md*.55,md*.4,.5,mPlastic('#3e2a1a',.8),0,y0-.85,0,20),'Soplo (keramika)',2));
-  g.add(tagP(cyl(md*1.002,md*1.002,ml*.4,mPlastic('#f2f2f2',.6),0,y0+ml*.55,0,28),'Yorliq',3));ctx.add('motor',g,[0,-8,0])}
+ {const g=new THREE.Group();g.add(tagP(cyl(mr+.06,mr+.06,ml+.6,mPlastic('#c8a46a',.7),0,y0+ml/2,0,32),'Dvigatel trubasi',1));
+  for(const yy of[y0+.1,y0+ml*.5,y0+ml*.88])g.add(tagP(tube('cr',mr+.06,R*.97,.35,ply,0,yy,0,40),'Markazlash halqalari',2));
+  g.add(tagP(box(.12,ml*.6,.3,mMetal('#bbb',.3),mr+.12,y0+ml*.4,0),'Dvigatel ilgagi',3));
+  g.add(tagP(tube('ret',mr-.05,mr+.45,.4,mMetal('#2b2f35',.4),0,y0-.35,0,32),'Dvigatel ushlagich halqasi',3));
+  for(let k=0;k<3;k++){const a=k*2.094+.5;g.add(tagP(cyl(.07,.07,.1,mMetal('#d0d3d8',.25),Math.cos(a)*(mr+.3),y0-.12,Math.sin(a)*(mr+.3),8),'Ushlagich vinti',4))}
+  ctx.add('mount',g,[0,-6,0])}
+ // dvigatel: korpus, yorliq (matn), kengayuvchi soplo, qora chiqish teshigi
+ {const g=new THREE.Group(),md=D.M.d/20,yb=y0-.6;g.add(tagP(cyl(md,md,ml,mPaint('#2e5aa8','satin'),0,yb+ml/2,0,40),'Dvigatel korpusi (yoqilg\'i ichida)',1));
+  g.add(tagP(lathe(`noz${md.toFixed(3)}`,[[md*.5,-.55],[md*.62,-.55],[md*.58,-.4],[md*.46,-.2],[md*.34,-.05],[md*.34,.05],[md*.9,.18],[md*.97,.25]],mMetal('#454a52',.55),0,yb,0,32),'Soplo (grafit/keramika)',2));
+  const hole=mesh(GEO(`nozin${md.toFixed(3)}`,()=>new THREE.CircleGeometry(md*.46,24)),MAT('nozblk',()=>new THREE.MeshStandardMaterial({color:'#050505',roughness:1,side:THREE.DoubleSide})),0,yb-.5,0);hole.rotation.x=Math.PI/2;g.add(tagP(hole,'Soplo teshigi',2));
+  if(!X){const lk=`${p.motor.cls}-${p.motor.delay}`;g.add(tagP(cyl(md*1.002,md*1.002,ml*.45,MAT('mlab'+lk,()=>new THREE.MeshStandardMaterial({map:ctex('mlt'+lk,256,128,(q,w,h)=>{q.fillStyle='#f2f2f2';q.fillRect(0,0,w,h);q.fillStyle='#111';q.font='bold 46px Arial';q.fillText(lk,10,56);q.font='20px Arial';q.fillText(`${D.M.I} N·s · ${D.M.d} mm`,10,88);q.fillStyle='#d32f2f';q.fillRect(0,h-22,w,10)}),roughness:.55})),0,y0+ml*.5-.2,0,40),'Yorliq',3))}
+  ctx.add('motor',g,[0,-8,0])}
  // shnur va parashyut (korpus ichida — «Ichini ko'rish» bilan ko'rinadi)
- {const g=new THREE.Group();g.add(tagP(wireMesh([[0,y0+ml+1,0],[R*.4,y0+L*.4,0],[-R*.4,y0+L*.6,0],[0,yTop-1,0]],p.recov.kevlar?'#d4a017':'#f5f5f5',.12),'Amortizatsion shnur',1));ctx.add('cord',g,[R*2+2,0,0])}
- {const g=new THREE.Group(),cm=mPaint(c.chute,'satin');if(p.recov.type==='chute'){g.add(tagP(cyl(R*.75,R*.75,Math.max(2,p.recov.d/18),cm,0,yTop-R*2-p.recov.d/36,0,20),'Parashyut (taxlangan)',1));g.add(tagP(box(R*1.2,.08,R*1.2,mPlastic('#fafafa',.5),0,yTop-R*2-p.recov.d/18-.4,0),'Olovdan himoya qog\'ozi',0))}
+ {const g=new THREE.Group();g.add(tagP(wireMesh([[0,y0+ml+1,0],[R*.4,y0+L*.4,0],[-R*.4,y0+L*.6,0],[0,yTop-1,0]],p.recov.kevlar?'#d4a017':'#f5f5f5',.12),'Amortizatsion shnur',1));
+  g.add(tagP(tube('anc',.1,.32,.18,mMetal('#aab',.3),0,y0+ml+.8,0,12),'Shnur mahkamlash halqasi',2));ctx.add('cord',g,[R*2+2,0,0])}
+ {const g=new THREE.Group(),cm=mPaint(c.chute,'satin');if(p.recov.type==='chute'){const hh=Math.max(2,p.recov.d/18),yy=yTop-R*2-p.recov.d/36;g.add(tagP(cyl(R*.75,R*.75,hh,cm,0,yy,0,24),'Parashyut (taxlangan)',1));g.add(tagP(cyl(R*.77,R*.77,hh*.12,mPaint('#fafafa','matte'),0,yy,0,24),'Parashyut tasmasi',2));g.add(tagP(box(R*1.2,.08,R*1.2,mPlastic('#fafafa',.5),0,yTop-R*2-p.recov.d/18-.4,0),'Olovdan himoya qog\'ozi',0))}
   else g.add(tagP(box(R*.9,Math.max(2,p.recov.d/20),R*.6,cm,0,yTop-R*2-p.recov.d/40,0),'Lenta (taxlangan)',1));ctx.add('chute',g,[R*2+5,0,0])}
- // ustaxonada: uchirish sterjeni va taglik
- if(ctx.step!=='test'&&ctx.step!=='inspect'){const pad=new THREE.Group();pad.add(cyl(.25,.25,Math.max(100,L+Ln+20),mMetal('#c0c4c9',.25),R+.85,Math.max(100,L+Ln+20)/2,0,10));pad.add(cyl(R*2.6,R*2.8,.4,mMetal('#3a3f46',.5),0,.2,0,32));for(let k=0;k<3;k++){const a=k/3*Math.PI*2,lg=box(.5,.5,R*5,mMetal('#3a3f46',.5),Math.cos(a)*R*2,.25,Math.sin(a)*R*2);lg.rotation.y=-a+Math.PI/2;pad.add(lg)}
+ // ustaxonada: uchirish sterjeni, taglik, alanga qaytargich
+ if(ctx.step!=='test'&&ctx.step!=='inspect'){const pad=new THREE.Group(),rl=Math.max(100,L+Ln+20),m3=mMetal('#3a3f46',.5);pad.add(cyl(.25,.25,rl,mMetal('#c0c4c9',.25),R+.85,rl/2,0,12));pad.add(cyl(R*2.6,R*2.8,.4,m3,0,.2,0,40));pad.add(cyl(R*1.6,R*1.6,.12,mMetal('#6b7078',.4),0,.45,0,32));
+  for(let k=0;k<3;k++){const a=k/3*Math.PI*2,lg=box(.5,.5,R*5,m3,Math.cos(a)*R*2,.25,Math.sin(a)*R*2);lg.rotation.y=-a+Math.PI/2;pad.add(lg)}
   pad.userData.label='launchpad';ctx.deco(pad)}};
 T.bom=(B,D)=>{const p=B.p,M=D.M;return[['bodytube',`Korpus trubasi Ø${p.body.d} × ${p.body.len*10} mm`,{paper:'Spiral karton',glass:'Shisha tola',carbon:'Karbon'}[p.body.mat]+`, devor ${p.body.wall} mm`,1,D.wBody],['nosecone',`Burun konusi: ${NOSE[p.nose.shape].n}, ${p.nose.cal} kalibr`,p.nose.ballast?`Ballast ${p.nose.ballast} g`:'',1,D.wNose],
  ['fins',`Stabilizator ${p.fins.root}/${p.fins.tip} × ${p.fins.span} mm`,`${{balsa:'Balza',ply:'Fanera',g10:'G10'}[p.fins.mat]} ${p.fins.th} mm`,+p.fins.n,D.wFins/p.fins.n],['motormount',`Dvigatel trubasi Ø${(+p.motor.mount)} mm + 2 markazlash halqasi + ilgak`,'',1,D.wMount],
