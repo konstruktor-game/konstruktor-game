@@ -138,6 +138,13 @@ T.build=(B,D,ctx)=>{const p=B.p,h=p.hull,c=B.col,X=!!window.XRAY,L=h.len,Bm=h.be
    g.add(box(Bm*.9,dh*.22,L*.78,hm,0,top-dh*.05,L*.07))}
   else g.add(hullMesh(L,Bm/2,top,depth,h.dead,hm));
   for(const sx of[-1,1])g.add(box(.25,.3,L*.66,ac,sx*Bm*(h.kind==='cat'?.49:.475),top-depth*.25,L*.1));
+    // navigatsiya chiroqlari (chap qizil, o'ng yashil), shvartov qoziqlari (cleat), tumshuq halqasi va transom ilgagi
+  {const nb=h.kind==='cat'?Bm*.33+Bm*.17*.4:Bm/2*.42,ny=top+depth*.12,sm=mMetal('#c9ced4',.25);
+   for(const[sx,col]of[[-1,'#ff2a1a'],[1,'#22d36a']]){g.add(sph(.32,mGlow(col),sx*nb*.9,ny+.25,-L*.38));g.add(cyl(.34,.34,.18,mMetal('#3a3d42',.4),sx*nb*.9,ny+.05,-L*.38,12))}
+   for(const z of[-L*.3,L*.24])for(const sx of[-1,1]){const cl=new THREE.Group();cl.add(box(1.3,.2,.55,sm,0,0,0));cl.add(cyl(.12,.12,.6,sm,.35,.3,0,8));cl.add(cyl(.12,.12,.6,sm,-.35,.3,0,8));cl.add(box(1.6,.14,.2,sm,0,.58,0));cl.position.set(sx*Bm*.36*(h.kind==='cat'?.8:1),top+depth*.02+(z<0?depth*.07:0),z);g.add(cl)}
+   const ring=new THREE.Mesh(GEO('bboweye',()=>new THREE.TorusGeometry(.55,.11,8,16)),sm);ring.position.set(0,top-depth*.18,-L/2-.1);ring.rotation.y=Math.PI/2;ring.castShadow=true;g.add(ring);
+   g.add(cyl(.18,.18,.5,sm,0,top-depth*.15,L/2+.15,10))}
+  
   ctx.add('hull',g,[0,0,0])}
  // ustaxonada kater taglik (stend) ustida turadi: parrak va rul yerga tegmaydi
  if(ctx.step!=='test'){const wd=mPlastic('#6d4c33',.8),pb=-dh*.55-(p.shaft?p.shaft.strut/10*.45:.6)-p.prop.d/20-.6,kl=top-depth;for(const z of[-L*.22,L*.2]){const s2=new THREE.Group();s2.add(box(Bm*.8,.8,1.6,wd,0,pb+.4,z));for(const sx of[-1,1]){const u=box(.8,kl-pb+depth*.35,1.4,wd,sx*Bm*.28,(kl+pb)/2+depth*.17,z);u.rotation.z=sx*.25;s2.add(u)}ctx.deco(s2)}}
@@ -153,17 +160,19 @@ T.build=(B,D,ctx)=>{const p=B.p,h=p.hull,c=B.col,X=!!window.XRAY,L=h.len,Bm=h.be
  {const g=new THREE.Group();g.position.set(0,py,pz);g.rotation.x=-Math.PI/2;const pr=mkProp(p.prop.d/25.4,p.prop.d*p.prop.pr/25.4,+p.prop.b,'pc',c.prop,'CCW');pr.traverse(o=>{if(o.isMesh)o.material=mMetal(c.prop,.25)});g.add(pr);
   const o=ctx.add('prop1',g,[0,-3,6]);if(o&&ctx.inst('prop1'))ctx.spin(pr,1)}
  // ESC (sovutish plitasi), servo, qabul qilgich, batareya, qopqoq
- {const g=new THREE.Group();g.add(rbox(3.2,1.2,4.5,.3,mPlastic('#1e1e1e',.4),-Bm*.22,dh*.35,L*.02));if(p.esc.cool){g.add(box(3,.25,4.2,mMetal('#9aa3ad',.3),-Bm*.22,dh*.35+.7,L*.02));g.add(wireMesh([[-Bm*.22,dh*.35+.8,L*.02-2],[-Bm*.3,dh*.6,-L*.1],[0,my+mR*2.2,mz-mL/2]],'#4fc3f7',.15))}ctx.add('esc',g,[-3,5,0])}
+ {const g=new THREE.Group();g.add(rbox(3.2,1.2,4.5,.3,mPlastic('#1e1e1e',.4),-Bm*.22,dh*.35,L*.02));if(p.esc.cool){g.add(box(3,.25,4.2,mMetal('#9aa3ad',.3),-Bm*.22,dh*.35+.7,L*.02));g.add(wireMesh([[-Bm*.22,dh*.35+.8,L*.02-2],[-Bm*.3,dh*.6,-L*.1],[0,my+mR*2.2,mz-mL/2]],'#4fc3f7',.15))}g.add(sph(.12,mGlow('#4caf50'),-Bm*.22+1.2,dh*.35+.7,L*.02-1.8));g.add(box(2.2,.06,1.4,mPaint('#e0b800','satin'),-Bm*.22,dh*.35+.63,L*.02+.4));ctx.add('esc',g,[-3,5,0])}
  {const g=new THREE.Group(),sv=mkServo('micro','#263238');sv.position.set(Bm*.22,dh*.25,L*.32);g.add(sv);g.add(wireMesh([[Bm*.22,dh*.25+2.6,L*.34],[Bm*.15,dh*.6,L*.45],[Bm*.18,py+dh*.6,L/2+.9]],'#c0c4c9',.07));ctx.add('servo',g,[3,4,0])}
  {const g=new THREE.Group(),ru=p.rudder,rh=ru.h/10,rc=ru.c/10,piv=new THREE.Group();piv.position.set(Bm*.2,dh*.2,L/2+.5);
   piv.add(box(.18,rh,rc,mMetal('#c4c9cf',.25),0,-rh/2-dh*.2,rc/2));piv.add(box(1.4,.6,.5,mMetal('#9aa3ad',.3),0,0,0));
   if(ru.pickup){piv.add(cyl(.18,.18,1.6,mMetal('#c4c9cf',.25),0,-dh*.2-rh*.6,-.1));piv.add(wireMesh([[0,.3,0],[-.3,dh*.6,-1],[-Bm*.1,dh*.5,-L*.15]],'#4fc3f7',.15))}
-  piv.userData.rudder=true;g.add(piv);ctx.add('rudder',g,[2,-2,4])}
+  piv.add(box(.3,.22,2.2,mMetal('#9aa3ad',.3),0,.3,-1.1));piv.add(cyl(.28,.28,.5,mMetal('#b0b6bf',.3),0,0,-.2,12));piv.userData.rudder=true;g.add(piv);ctx.add('rudder',g,[2,-2,4])}
  ctx.add('rx',(()=>{const g=new THREE.Group();g.add(rbox(2.2,1,3,.3,mPlastic('#202020',.4),Bm*.2,dh*.35,-L*.12));g.add(cyl(.05,.05,6,mPlastic('#111'),Bm*.2,dh*.35+3.4,-L*.12,6));return g})(),[3,6,0]);
  {const g=mkBattery(p.bat.cells,p.bat.mah,p.bat.chem,c.bat,[`${p.bat.cells}S ${p.bat.mah}mAh`,`${p.bat.c}C`,`${fmt(D.Vn,1)} V`],{hard:true,awg:12,lead:3});g.position.set(0,dh*.05,-L*.12);const d=g.userData.dims,k=Math.min(1,Bm*.55/d.w);if(k<1)g.scale.set(k,1,1);ctx.add('bat',g,[0,8,0])}
  {const g=new THREE.Group(),ha=p.hatch,hl=L*ha.len/100,hm2=ha.mat==='wood'?mPlastic('#b48a5c',.7):dm;const ty=dh*.55+Bm*.02;g.add(loft([[-hl/2-L*.08,Bm*.5,.3,ty+.15],[-hl/2,Bm*.85,1,ty+.5],[0,Bm*.9,1.3,ty+.65],[hl/2,Bm*.88,1,ty+.5]],hm2,2.6));
   if(ha.seal)g.add(box(Bm*.87,.08,hl*.98,mPlastic('#1565c0',.4),0,ty+.05,0));
   if(ha.canopy)g.add(loft([[-L*.08,Bm*.36,.3,ty+1.1],[-L*.03,Bm*.4,1.6,ty+1.5],[L*.06,Bm*.38,1.8,ty+1.6],[L*.12,Bm*.3,.3,ty+1.2]],MAT('bglass',()=>new THREE.MeshPhysicalMaterial({color:'#0e1620',roughness:.04,metalness:.3,clearcoat:1,transparent:true,opacity:.8})),2.4));
+  {const sm=mMetal('#c9ced4',.25),ky=ty+1.32;for(const z of[-hl*.38,hl*.38]){g.add(box(1.3,.22,.6,sm,0,ky-(Math.abs(z)>0?.28:0),z));g.add(box(.4,.5,.5,mPlastic('#222',.5),0,ky-.45,z))}
+   for(const sx of[-1,1])for(const z of[-.4,0,.4]){const sc=mkScrew(3,'#aeb3b9');sc.position.set(sx*Bm*.36,ty+.5+Math.abs(z)*-.08,z*hl);g.add(sc)}}
   ctx.add('hatch',g,[0,10,0])}};
 T.bom=(B,D)=>{const p=B.p;return[['hull',`Korpus ${HULL[p.hull.kind].n}, ${p.hull.len} sm`,`${p.hull.beam} sm eni, ${p.hull.dead}° tub`,1,D.wHull],['motor',`Cho'tkasiz motor ${p.motor.kv}KV ${p.motor.d}×${p.motor.len}`,p.motor.cool?'Suv sovutish gilzasi bilan':'Havo bilan sovutiladi',1,D.wMot],
  ['flexshaft',`Egiluvchan val Ø${p.shaft.d} mm, qiyalik ${p.shaft.ang}°`,`Kronshteyn ${p.shaft.strut} mm, germetik vtulka`,1,D.wShaft],['boatprop',`Parrak ${p.prop.d} mm, P/D ${p.prop.pr}, ${p.prop.b} qanotli`,'Bronza yoki karbon',1,D.wProp],

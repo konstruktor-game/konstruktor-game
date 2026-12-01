@@ -73,12 +73,27 @@ T.build=(B,D,ctx)=>{const p=B.p,Bd=BRD[p.board.kind],bbW=p.board.bb==='full'?16.
   for(const sz of[-1,1])g.add(tagP(box(Bd.w*.82,.85,.25,mPlastic('#0d0d0d',.4),-ox+bbW/2,1,sz*(Bd.d/2-.2)),'Ulagich qatorlari (header)',3));
   g.add(tagP(box(1.2,1.1,1.6,mMetal('#c9ced4',.25),-ox+bbW/2-Bd.w/2+.5,1,-Bd.d*.15),'USB ulagich',4));
   const led=box(.2,.1,.14,mPlastic('#5d4020',.4),-ox+bbW/2-Bd.w*.1,.62,Bd.d*.18);led.userData.led13=true;g.add(tagP(led,'«L» LED (D13)',5));g.add(sph(.08,mGlow('#4caf50'),-ox+bbW/2+Bd.w*.3,.62,Bd.d*.18));
-  g.add(tagP(box(Bd.w*1.05,.4,Bd.d*1.05,mPlastic('#f2f2f2',.7),-ox+bbW/2,.2,0),'Qo\'yilma (stend)',0));ctx.add('board',g,[-4,0,0])}
+  g.add(tagP(box(Bd.w*1.05,.4,Bd.d*1.05,mPlastic('#f2f2f2',.7),-ox+bbW/2,.2,0),'Qo\'yilma (stend)',0));
+  {const x0=-ox+bbW/2,k=p.board.kind,gold=mGold(),blk2=mPlastic('#0b0b0b',.4),sil=mMetal('#c9ced4',.25),hp=new THREE.Group(),ph=GEO('labpin',()=>new THREE.BoxGeometry(.06,.34,.06)),n=Math.max(6,Math.floor(Bd.w*.82/.254)-2);
+   for(const sz of[-1,1])for(let i=0;i<n;i++){const pin=new THREE.Mesh(ph,gold);pin.position.set(x0+(i-(n-1)/2)*.254,1.58,sz*(Bd.d/2-.2));hp.add(pin)}
+   g.add(tagP(hp,'Pin uchlari (tillalangan)',3));
+   const rst=new THREE.Group();rst.add(box(.7,.28,.7,sil,0,0,0));rst.add(cyl(.2,.2,.14,mPlastic('#d32f2f',.4),0,.2,0,14));rst.position.set(x0-Bd.w*.3,.72,-Bd.d*.3);g.add(tagP(rst,'Reset tugmasi',5));
+   g.add(tagP(box(.55,.2,.22,sil,x0-Bd.w*.1,.68,Bd.d*.1),'Kvars rezonator (16 MHz)',2));
+   if(k==='uno'){g.add(tagP(box(1.5,1.1,1.3,blk2,x0-Bd.w/2+.55,1.12,Bd.d*.3),'DC quvvat ulagichi',4));
+    for(const z of[-.45,.45])g.add(tagP(cyl(.2,.2,.42,mPlastic('#37474f',.35),x0-Bd.w*.3,.8,Bd.d*.28+z,14),'Kondensatorlar',2));
+    g.add(tagP(box(.6,.12,.6,blk2,x0-Bd.w*.38,.66,-Bd.d*.05),'ATmega16U2 (USB-serial)',2));
+    for(let i=0;i<3;i++)for(const j of[0,1])g.add(tagP(box(.06,.22,.06,gold,x0+Bd.w*.4+j*.254,.7,Bd.d*.05+i*.254),'ICSP pinlari',3))}
+   else if(k==='esp32'){g.add(tagP(box(Bd.w*.55,.2,Bd.d*.42,mMetal('#b7bcc2',.3),x0+Bd.w*.12,.72,-Bd.d*.1),'Ekran qobiq (Wi-Fi/BT moduli)',2));g.add(tagP(box(Bd.w*.2,.04,Bd.d*.3,mPlastic('#0b0b0b',.6),x0+Bd.w*.38,.62,-Bd.d*.1),'Antenna izi',2))}
+   else g.add(tagP(box(.5,.14,.5,blk2,x0-Bd.w*.3,.66,0),'USB-serial chip',2))}
+  ctx.add('board',g,[-4,0,0])}
  // maket plata: teshiklar va +/− shinalari
  {const g=new THREE.Group(),tx=MAT('bbtex'+bbW,()=>{const c=document.createElement('canvas'),n=Math.round(bbW/.254),W=n*8,H=Math.round(bbD/.254)*8;c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#f3f1ea';x.fillRect(0,0,W,H);
    for(let i=0;i<n;i++)for(let j=0;j<H/8;j++){if(j===2||j===3||j===10||j===H/8-3||j===H/8-4)continue;x.fillStyle='#3a3a3a';x.fillRect(i*8+2,j*8+2,4,4)}x.fillStyle='#d32f2f';x.fillRect(0,4,W,1.5);x.fillRect(0,H-6,W,1.5);x.fillStyle='#1565c0';x.fillRect(0,18,W,1.5);x.fillRect(0,H-20,W,1.5);
    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:t,roughness:.7})});
-  g.add(tagP(box(bbW,.9,bbD,tx,bbW/2-ox+Bd.w/2+1,.45,0),'Maket plata (ichida metall qisqichlar)',1));ctx.add('bb',g,[4,0,0])}
+  g.add(tagP(box(bbW,.9,bbD,tx,bbW/2-ox+Bd.w/2+1,.45,0),'Maket plata (ichida metall qisqichlar)',1));
+  {const cx=bbW/2-ox+Bd.w/2+1;g.add(tagP(box(bbW*.98,.03,.55,mPlastic('#cfcdc4',.8),cx,.915,.28),'Markaziy ariqcha (IC uchun)',2));
+   for(const sx of[-1,1])for(const sz of[-1,1])g.add(tagP(cyl(.16,.16,.05,mPlastic('#bdbbb2',.8),cx+sx*(bbW/2-.3),.91,sz*(bbD/2-.3),10),'Mahkamlash teshiklari',2))}
+  ctx.add('bb',g,[4,0,0])}
  const bx=x=>-ox+Bd.w+1+x,top=.92,brdPin=[-ox+bbW/2-Bd.w*.3,1.45,-Bd.d/2+.2];
  if(p.led.on){const g=new THREE.Group(),c=LED[p.led.color].c,lm=MAT('ledoff'+c,()=>new THREE.MeshPhysicalMaterial({color:c,transparent:true,opacity:.75,roughness:.15,transmission:.3}));
   const dome=new THREE.Mesh(GEO('ledd',()=>new THREE.CapsuleGeometry(.25,.35,6,14)),lm);dome.position.set(bx(1),top+.75,-1);dome.userData.labLed=c;dome.castShadow=true;g.add(tagP(dome,'LED korpusi (linza)',1));

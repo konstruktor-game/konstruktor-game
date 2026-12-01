@@ -107,16 +107,19 @@ T.wiring=B=>{const p=B.p,U=MCU[p.mcu.kind],Dv=DRV[p.drv.kind],esp=p.mcu.kind==='
 T.build=(B,D,ctx)=>{const p=B.p,c=B.col,X=!!window.XRAY,M=MOT[p.motor.kind],L=p.chassis.len/10,W=p.chassis.wid/10,th=p.chassis.th/10,R=p.wheel.d/20,ww=p.wheel.w/10;
  const motH=p.motor.kind==='tt'?2.25:p.motor.kind==='jga25'?2.5:1.0,axY=R,plY=axY+motH/2+.15,top=plY+th,zAx=L*.18,deck=p.chassis.deck2?3:0;
  const plMat=X?MAT('xrr',()=>new THREE.MeshPhysicalMaterial({color:c.chassis,transparent:true,opacity:.2,depthWrite:false})):p.chassis.mat==='acrylic'?MAT('acr'+c.chassis,()=>new THREE.MeshPhysicalMaterial({color:c.chassis,roughness:.08,metalness:0,transmission:.6,thickness:.3,transparent:true,opacity:.75,clearcoat:1})):p.chassis.mat==='alu'?mMetal(c.chassis,.35):mPlastic(c.chassis,.6);
- const brass=mMetal('#c9a227',.3),blk=mPlastic('#111',.45),hdr=mPlastic('#0d0d0d',.4);
+ const brass=mMetal('#c9a227',.3),blk=mPlastic('#111',.45),hdr=mPlastic('#0d0d0d',.4),steelSk=mMetal('#b9bec5',.3);
  // shassi: yumaloq burchakli plastina, montaj teshiklari, ikkinchi qavat va latun tirgaklar
  {const g=new THREE.Group();g.add(rbox(W,th,L,Math.min(W,L)*.18,plMat,0,plY+th/2,0));
-  for(const sx of[-1,1])for(const sz of[-.4,-.1,.2,.42]){const h=cyl(.16,.16,th+.02,mPlastic('#0a0a0a',.8),sx*W*.38,plY+th/2,sz*L,12);g.add(h)}
+  for(const sx of[-1,1])for(const sz of[-.4,-.1,.2,.42]){const h=cyl(.16,.16,th+.02,mPlastic('#0a0a0a',.8),sx*W*.38,plY+th/2,sz*L,12);g.add(h);if((sz===-.1||sz===.2)){const sc=mkScrew(3,'#aeb3b9');sc.position.set(sx*W*.38,plY+th,sz*L);g.add(sc)}}
   if(deck){g.add(rbox(W*.92,th,L*.7,Math.min(W,L)*.16,plMat,0,top+deck+th/2,-L*.05));for(const sx of[-1,1])for(const sz of[-.35,.25])g.add(cyl(.28,.28,deck,brass,sx*W*.36,top+deck/2,sz*L-L*.05,6))}
+  for(const sx of[-1,1]){const sk=cyl(.35,.35,.12,steelSk,sx*W*.3,plY-.06,-L*.46,14);g.add(sk)}
   ctx.add('chassis',g,[0,0,0])}
  // reduktorli motorlar (shassi ostida), kronshteyn bilan
  const motor=(s)=>{const g=new THREE.Group(),mc=mPlastic(c.motor,.5),can=mMetal('#c4c9cf',.25);
   if(p.motor.kind==='tt'){const bx=s*(W/2-2.9);g.add(box(5.4,2.25,1.9,mc,bx,axY,zAx));const mm=cyl(1,1,2.1,can,bx-s*3.6,axY,zAx,24);mm.rotation.z=Math.PI/2;g.add(mm);g.add(box(.5,.3,.5,mPlastic('#fafafa',.5),bx+s*2.9,axY,zAx));
-   g.add(box(.25,.25,.25,mCopper(),bx-s*4.7,axY+.5,zAx));g.add(box(.25,.25,.25,mCopper(),bx-s*4.7,axY-.5,zAx))}
+   g.add(box(.25,.25,.25,mCopper(),bx-s*4.7,axY+.5,zAx));g.add(box(.25,.25,.25,mCopper(),bx-s*4.7,axY-.5,zAx));
+   for(const sz of[-.6,.6])for(const sx2 of[-1.9,1.5]){const bt=cyl(.16,.16,2.35,mMetal('#9aa0a6',.3),bx+sx2,axY,zAx+sz*.5,10);bt.rotation.x=Math.PI/2;g.add(bt)}
+   const hx=cyl(.38,.38,1.2,mPlastic('#fafafa',.4),bx+s*3.3,axY,zAx,6);hx.rotation.z=Math.PI/2;g.add(hx);g.add(box(.12,.9,1.9,mPlastic('#e0b800',.5),bx,axY+1.12,zAx))}
   else if(p.motor.kind==='n20'){const bx=s*(W/2-.8);g.add(box(.9,1.0,1.2,mMetal('#d4d8dd',.25),bx,axY,zAx));const mm=cyl(.6,.6,1.5,can,bx-s*1.2,axY,zAx,20);mm.rotation.z=Math.PI/2;g.add(mm);
    g.add(box(1.4,.2,1.8,mMetal('#30343a',.4),bx-s*.6,axY+.65,zAx));const sh=cyl(.15,.15,.9,mMetal('#eee',.2),bx+s*.9,axY,zAx,10);sh.rotation.z=Math.PI/2;g.add(sh)}
   else{const bx=s*(W/2-3.2);const mm=cyl(1.25,1.25,6,mMetal('#c4c9cf',.25),bx,axY,zAx,28);mm.rotation.z=Math.PI/2;g.add(mm);g.add(box(1.2,2.6,2.6,mMetal('#9aa3ad',.3),bx+s*3.3,axY,zAx));g.add(box(.4,2.6,3.2,mMetal('#30343a',.4),bx+s*2.4,axY+.3,zAx))}
@@ -138,7 +141,7 @@ T.build=(B,D,ctx)=>{const p=B.p,c=B.col,X=!!window.XRAY,M=MOT[p.motor.kind],L=p.
  // drayver
  {const g=new THREE.Group(),k=p.drv.kind;g.position.set(0,top+.45,L*.27);
   if(k==='l298n'){g.add(box(4.3,.16,4.3,mPCB('#c62828','L298N'),0,0,0));const hs=new THREE.Group();hs.add(box(2.4,.4,1.6,blk,0,.3,0));for(let i=0;i<7;i++)hs.add(box(.12,2.2,1.6,blk,-1.08+i*.36,1.5,0));hs.position.z=-.6;g.add(hs);
-   for(const[x,z,n]of[[-1.75,-.6,2],[1.75,-.6,2],[0,1.75,3]]){const t=box(n===3?2.4:.9,.95,n===3?.9:1.6,mPlastic('#1e5fbf',.5),x,.55,z);g.add(t)}g.add(box(1.8,.85,.26,hdr,.8,.5,.9))}
+   for(const[x,z,n]of[[-1.75,-.6,2],[1.75,-.6,2],[0,1.75,3]]){const t=box(n===3?2.4:.9,.95,n===3?.9:1.6,mPlastic('#1e5fbf',.5),x,.55,z);g.add(t)}g.add(box(1.8,.85,.26,hdr,.8,.5,.9));g.add(sph(.1,mGlow('#ff2a1a'),1.7,.14,1.7))}
   else{const col=k==='tb6612'?'#5e35b1':'#1565c0',s2=k==='tb6612'?2.03:1.8;g.add(box(s2,.16,2.03,mPCB(col,k==='tb6612'?'TB6612':'8833'),0,0,0));g.add(box(.6,.12,.5,blk,0,.12,0));for(const sx of[-1,1])g.add(box(.25,.85,1.9,hdr,sx*(s2/2-.2),.5,0));g.add(box(s2+1,.3,2.8,mPlastic('#fafafa',.6),0,-.3,0))}
   // rangli jumper simlar Arduinoga
   const cols=['#ff9800','#fdd835','#43a047','#1e88e5','#8e24aa','#e53935'];cols.forEach((cl,i)=>g.add(wireMesh([[-1+i*.4,.9,-1],[-1+i*.35,2+i*.15,-(L*.27-mz)/2],[-.9+i*.3,mcuY-top+1,-(L*.27-mz)+2.6]],cl,.05)));
@@ -146,7 +149,8 @@ T.build=(B,D,ctx)=>{const p=B.p,c=B.col,X=!!window.XRAY,M=MOT[p.motor.kind],L=p.
  // HC-SR04: oldingi qirrada, "ko'zlari" oldinga qaragan; kronshteyn
  if(p.sens.us){const g=new THREE.Group();g.position.set(0,top+1.6,-L/2+.2);g.add(box(4.5,2,.16,mPCB('#1565c0','HC-SR04'),0,0,0));
   for(const sx of[-1,1]){const tr=cyl(.8,.8,1.2,mMetal('#c4c9cf',.25),sx*1.3,0,-.65,28);tr.rotation.x=Math.PI/2;g.add(tr);const ms=cyl(.62,.62,.05,mPlastic('#1a1a1a',.9),sx*1.3,0,-1.27,28);ms.rotation.x=Math.PI/2;g.add(ms)}
-  g.add(box(.5,.4,.3,mMetal('#d4d8dd',.2),0,.6,-.2));g.add(box(1,.25,.85,hdr,0,-1,.4));g.add(box(5,.3,1.2,mPlastic(c.accent,.5),0,-1.25,.4));ctx.add('us',g,[0,2,-5])}
+  g.add(box(.5,.4,.3,mMetal('#d4d8dd',.2),0,.6,-.2));g.add(box(1,.25,.85,hdr,0,-1,.4));g.add(box(5,.3,1.2,mPlastic(c.accent,.5),0,-1.25,.4));g.add(box(4.6,.14,1.6,mMetal('#b9bec5',.3),0,-1.5,.2));g.add(box(4.6,1.9,.14,mMetal('#b9bec5',.3),0,-.55,.4));
+  for(const sx of[-1,1]){const sc=mkScrew(2.5,'#9aa0a6');sc.rotation.x=Math.PI/2;sc.position.set(sx*1.9,.55,.5);g.add(sc)}g.add(cyl(.3,.3,.5,mMetal('#cfd3d8',.2),-.6,.5,-.2,10));g.add(cyl(.3,.3,.5,mMetal('#cfd3d8',.2),.9,.5,-.2,10));ctx.add('us',g,[0,2,-5])}
  // IQ chiziq sensorlari: oldingi qism ostida, polga qaragan
  if(p.sens.line){const g=new THREE.Group(),gap=p.sens.gap/10;for(const sx of[-1,1]){const s=new THREE.Group();s.position.set(sx*gap/2,plY-.9,-L*.42);s.add(box(1.4,.16,3.2,mPCB('#1565c0','TCRT'),0,0,0));
    s.add(cyl(.25,.25,.5,mPlastic('#111',.3),-.25,-.35,-1.1,12));s.add(cyl(.25,.25,.5,mPlastic('#cfe8ff',.2),.25,-.35,-1.1,12));s.add(box(.4,.4,.4,mPlastic('#1e5fbf',.5),0,.2,.5));s.add(cyl(.2,.2,.9,brass,0,.5,0,6));g.add(s)}ctx.add('line',g,[0,-3,-3])}
