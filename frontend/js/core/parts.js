@@ -124,6 +124,8 @@ function mkServo(kind,col='#1565c0'){const S=kind==='std'?{w:4,d:2,h:3.7,ear:5.4
  const horn=new THREE.Group();horn.position.set(gx,S.h+S.h*.2,0);horn.add(cyl(S.d*.24,S.d*.24,.12,mPlastic('#f5f5f5',.5),0,0,0,18));horn.add(box(S.w*.75,.1,S.d*.22,mPlastic('#f5f5f5',.5),-S.w*.3,0,0));g.add(horn);
  for(const[c,o]of[['#5d4037',-.08],['#d32f2f',0],['#ff9800',.08]])g.add(wireMesh([[-S.w/2,S.h*.25,o],[-S.w/2-.6,S.h*.2,o],[-S.w/2-1.2,S.h*.3,o]],c,.035));
  tagRanges(g,[[0,'Korpus (motor va tishlilar ichida)',1],[2,'Qopqoq va chiqish vali',2],[4,'Shox (horn)',3],[5,'Signal kabeli (3 sim)',4]]);
+ g.add(tagP(box(S.w*.7,.02,S.d*.6,mPlastic('#f2f2f2',.6),-S.w*.05,S.h*.5,S.d/2+.005),'Korpus (motor va tishlilar ichida)',1));
+ for(const sx of[-1,1])g.add(tagP(cyl(.1,.1,.26,mMetal('#111',.5),sx*(S.ear/2-.28),S.eh,0,10),'Korpus (motor va tishlilar ichida)',1));
  g.userData.S=S;g.userData.horn=horn;g.userData.hornX=gx;return g}
 
 // ---- tishli g'ildirak (modul m, z tish) ----
@@ -150,10 +152,15 @@ function mkWheel(Dmm,Wmm,tire,rimCol,tireCol){
  if(tire!=='slick'){const big=tire==='terrain',n=big?18:36,lug=GEO(`lug${big},${R.toFixed(2)},${W.toFixed(2)}`,()=>new THREE.BoxGeometry(big?W*.42:W*.16,big?R*.09:R*.05,big?R*.22:R*.08)),im=new THREE.InstancedMesh(lug,tm,n*2),mx=new THREE.Matrix4(),q=new THREE.Quaternion();
   for(let i=0;i<n;i++)for(const sd of[-1,1]){const a=(i+(sd>0?.5:0))/n*Math.PI*2;q.setFromAxisAngle(new V3(1,0,0),a);mx.compose(new V3(sd*W*(big?.24:.22),Math.cos(a)*(R+(big?R*.03:R*.015)),Math.sin(a)*(R+(big?R*.03:R*.015))),q,new V3(1,1,1));im.setMatrixAt(i*2+(sd>0?1:0),mx)}
   im.castShadow=true;g.add(im)}
+ {const gm=mRubber('#060606'),sw=mRubber(tireCol);
+  if(tire==='slick'){for(const x of[-.2,0,.2]){const gr=new THREE.Mesh(GEO(`grv${R.toFixed(2)}`,()=>new THREE.TorusGeometry(R*.997,.035,6,48)),gm);gr.rotation.y=Math.PI/2;gr.position.x=x*W;g.add(gr)}}
+  for(const sd of[-1,1]){const lp=new THREE.Mesh(GEO(`slp${R.toFixed(2)},${rr.toFixed(2)}`,()=>new THREE.TorusGeometry(rr*1.04,.07,8,40)),sw);lp.rotation.y=Math.PI/2;lp.position.x=sd*W*.5;g.add(lp)}}
  const iT=g.children.length,rm=mPaint(rimCol,'metal');const dish=cyl(rr,rr,W*.92,rm,0,0,0,32);dish.rotation.z=Math.PI/2;g.add(dish);
  const face=cyl(rr*.9,rr*.9,.08,mPlastic('#111',.5),W*.47,0,0,32);face.rotation.z=Math.PI/2;g.add(face);
  for(let k=0;k<5;k++){const a=k/5*Math.PI*2,sp=box(.12,rr*.85,rr*.22,rm);sp.position.set(W*.5,Math.cos(a)*rr*.45,Math.sin(a)*rr*.45);sp.rotation.x=a;g.add(sp)}
  const hub=cyl(rr*.22,rr*.22,.15,mMetal('#9aa'),W*.52,0,0,6);hub.rotation.z=Math.PI/2;g.add(hub);
+ for(let k=0;k<5;k++){const a=k/5*Math.PI*2+Math.PI/5,n=cyl(rr*.07,rr*.07,.1,mMetal('#e6e9ee',.15),W*.515,Math.cos(a)*rr*.36,Math.sin(a)*rr*.36,6);n.rotation.z=Math.PI/2;g.add(n)}
+ const lip=new THREE.Mesh(GEO('rlip'+rr.toFixed(2),()=>new THREE.TorusGeometry(rr*.97,rr*.035,8,40)),mMetal('#dfe3e8',.18));lip.rotation.y=Math.PI/2;lip.position.x=W*.46;g.add(lip);
  // beadlock halqa: shinani diskka siqib turuvchi tashqi halqa va 12 ta bolt
  const ring=new THREE.Mesh(GEO('bead'+rr.toFixed(2),()=>new THREE.TorusGeometry(rr*.93,rr*.07,6,36)),mMetal('#2b2e33',.35));ring.rotation.y=Math.PI/2;ring.position.x=W*.49;g.add(ring);
  for(let k=0;k<12;k++){const a=k/12*Math.PI*2,b=cyl(rr*.035,rr*.035,.12,mMetal('#d0d4da',.2),W*.53,Math.cos(a)*rr*.93,Math.sin(a)*rr*.93,6);b.rotation.z=Math.PI/2;g.add(b)}
