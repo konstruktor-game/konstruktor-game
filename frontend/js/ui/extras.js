@@ -87,7 +87,7 @@ window.ADV={html,bind,run,score};window.STLX={exportSTL};
    const d=R.pts[0].distanceTo(R.pts[1])*10,dx=Math.abs(R.pts[0].x-R.pts[1].x)*10,dy=Math.abs(R.pts[0].y-R.pts[1].y)*10,dz=Math.abs(R.pts[0].z-R.pts[1].z)*10;setHint(`Masofa: ${fmt(d,1)} mm  (X ${fmt(dx,1)} · Y ${fmt(dy,1)} · Z ${fmt(dz,1)} mm). Yana bosing — yangi o'lchov.`)}
   else setHint("O'lchash: ikkinchi nuqtani bosing")}
  function loop(){if(!R.active)return;R.raf=requestAnimationFrame(loop);if(!R.lbl)return;if(R.pts.length<2){R.lbl.innerHTML='';return}
-  const r=$('view').getBoundingClientRect(),v=R.pts[0].clone().add(R.pts[1]).multiplyScalar(.5);if(explode>.01){}v.project(camera);
+  const r=$('view').getBoundingClientRect(),v=R.pts[0].clone().add(R.pts[1]).multiplyScalar(.5);v.project(camera);
   R.lbl.innerHTML=v.z<1?`<div class="fLbl next" style="left:${(v.x+1)/2*r.width}px;top:${(1-v.y)/2*r.height}px">${fmt(R.pts[0].distanceTo(R.pts[1])*10,1)} mm</div>`:''}
  btn.onclick=()=>{snd('click');toggle()};window.RULER={get active(){return R.active},pick,toggle};})();
 // ---------- O'lchamlar: modelning umumiy eni, uzunligi, balandligi (chizma kabi o'lcham chiziqlari) ----------
@@ -227,3 +227,22 @@ function objSize(o){const bb=new THREE.Box3();o.updateMatrixWorld(true);o.traver
   document.querySelectorAll('.uiPick [data-ui]').forEach(b=>b.onclick=()=>{apply(b.dataset.ui);document.querySelectorAll('.uiPick [data-ui]').forEach(x=>x.classList.toggle('on',x===b))})}
  const hb=document.createElement('button');hb.className='hb';hb.id='bUi';hb.title="Sayt uslubi: Klassik, Glass, Studio, Neon";hb.innerHTML=`${IC('palette')}<span>Uslub</span>`;const ref=document.getElementById('bKeys')||document.getElementById('bMute');if(ref)ref.before(hb);hb.onclick=pick;
  let saved='glass';try{saved=localStorage.getItem('konstruktor.ui')||'glass'}catch(e){}apply(saved,true);window.UISTYLE={apply,pick,LIST}})();
+// ---------- Serversiz ulashish: loyiha siqilgan holda havola (#p=...) ichida ----------
+(()=>{const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+ const unb64=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+ const pipe=async(data,S)=>new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
+ const ok=()=>typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined';
+ async function encode(b){const c=Object.assign({},b,{id:null,pub:false});delete c.savedAt;return b64(await pipe(new TextEncoder().encode(JSON.stringify(c)),CompressionStream))}
+ async function decode(t){const u=await pipe(unb64(t),DecompressionStream),b=JSON.parse(new TextDecoder().decode(u));if(!b||b.v!==2||!TYPES[b.type])throw 0;return b}
+ async function link(){return location.origin+location.pathname+'#p='+await encode(B)}
+ async function openFromHash(){const m=/^#p=([\w-]+)$/.exec(location.hash);if(!m||!ok())return false;
+  try{const b=await decode(m[1]);history.replaceState(null,'',location.pathname+location.search);setProject(b);toast('<i class=i-ok></i> Ulashilgan loyiha ochildi');return true}catch(e){toast("<i class=i-bad></i> Havola buzilgan yoki to'liq emas");return false}}
+ window.HSHARE={ok,link,openFromHash};setTimeout(openFromHash,0);addEventListener("hashchange",openFromHash)})();
+// ---------- Yutuq animatsiyasi: sinovdan birinchi marta o'tganda konfetti ----------
+(()=>{function celebrate(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const v=document.getElementById('view')||document.body,c=document.createElement('canvas');
+  c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:30';v.appendChild(c);const w=c.width=v.clientWidth,h=c.height=v.clientHeight,g=c.getContext('2d'),col=['#ffb020','#2fcf7a','#4aa3ff','#ff5d5d','#a78bfa','#fff'];
+  const P=Array.from({length:140},()=>({x:w/2+(Math.random()-.5)*80,y:h*.55,vx:(Math.random()-.5)*14,vy:-6-Math.random()*11,s:4+Math.random()*6,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:col[Math.random()*col.length|0]}));let t=0;
+  (function f(){t++;g.clearRect(0,0,w,h);for(const p of P){p.vy+=.32;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/3,p.s,p.s*.6);g.restore()}
+   if(t<150)requestAnimationFrame(f);else c.remove()})();
+  const m=document.createElement('div');m.className='achv';m.innerHTML=`${IC('trophy')}<b>Yutuq!</b><span>Sinovdan muvaffaqiyatli o'tdingiz</span>`;v.appendChild(m);setTimeout(()=>m.remove(),3200);if(typeof snd==='function')snd('ok')}
+ const st=document.createElement('style');st.textContent='.achv{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:31;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 26px;border-radius:16px;background:rgba(12,16,22,.88);border:1px solid #ffb020;color:#fff;box-shadow:0 0 40px rgba(255,176,32,.4);animation:achv 3.2s ease forwards}.achv svg,.achv i{font-size:30px;color:#ffb020}.achv b{font-size:18px;color:#ffb020}.achv span{font-size:12.5px;color:var(--tx2)}@keyframes achv{0%{opacity:0;transform:translate(-50%,20px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}';document.head.appendChild(st);window.CELEBRATE=celebrate})();

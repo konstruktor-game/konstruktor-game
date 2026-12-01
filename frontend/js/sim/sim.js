@@ -75,10 +75,16 @@ const KEYS={};addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.ta
 addEventListener('keyup',e=>KEYS[e.code]=false);addEventListener('blur',()=>{for(const k in KEYS)KEYS[k]=false});
 const STK={l:{x:0,y:0},r:{x:0,y:0}};
 
+// kopter: noto'g'ri yo'nalishdagi parraklar va noto'g'ri ulangan motorlar (dron aynan shu sabab ag'dariladi)
+function copterFlip(B,D){const props=[],motors=[];if(B.type!=='copter')return{props,motors};
+ for(const q of D.mot){const want=B.rev?(q.dir==='CW'?'CCW':'CW'):q.dir,have=B.dirs[q.i]||q.dir;if(have!==want)props.push({i:q.i,want,have});if(B.wires['m'+q.i]!=='M'+q.i)motors.push(q.i)}
+ return{props,motors}}
 // Sinov oldidan tekshiruv: nima ishlaydi, nima ishlamaydi va nima uchun
 function preflight(B){const T=TYPES[B.type],D=T.derive(B),WC=wcheck(B),miss=[];
  for(const s of T.steps)if(s.slots&&s.kind!=='paint')for(const sl of s.slots(B))if(!placed(B,sl))miss.push(slotLabel(T,sl));
- const r={T,D,WC,miss,fatal:WC.fatal.slice(),notes:[],ok:true};
+ const r={T,D,WC,miss,fatal:WC.fatal.slice(),notes:[],warn:[],ok:true};
+ {const f=copterFlip(B,D);if(f.motors.length)r.warn.push({t:`Motor tartibi noto'g'ri: ${f.motors.map(i=>'M'+i).join(', ')} simi o'z ESC kontaktiga ulanmagan`,why:"Dron uchishda yonboshiga ag'dariladi. Motor simlarini «M1…M"+D.mot.length+"» kontaktlariga tartib bilan ulang."});
+  if(f.props.length)r.warn.push({t:`Parrak yo'nalishi noto'g'ri: ${f.props.map(x=>`${x.i}-parrak ${x.have} (kerak: ${x.want})`).join(', ')}`,why:"Parraklar motor aylanishiga mos (CW/CCW) bo'lmasa, dron ko'tarilmasdan ag'dariladi. «Parraklar» bosqichida parrakni bosib yo'nalishini almashtiring."})}
  {const bu=Object.keys(B.burnt||{}).filter(k=>B.burnt[k]&&B.inst[k]);if(bu.length){r.ok=false;r.burnt=bu;r.block=`Kuygan detal: ${bu.map(k=>GLOSS[slotLabel(T,k)]?GLOSS[slotLabel(T,k)].n:k).join(', ')}. Qisqa tutashuvdan keyin u ishlamaydi — yangisini yasab o'rnating.`;return r}}
  if(miss.length){r.ok=false;r.block=`Yig'ish tugallanmagan: ${[...new Set(miss)].map(k=>GLOSS[k]?GLOSS[k].n:k).join(', ')} o'rnatilmagan.`;return r}
  if(WC.comps.some(c=>c.id==='xt60')&&!WC.works.xt60&&!r.fatal.length){r.ok=false;r.block="Batareya kabeli ESC ga to'g'ri ulanmagan — quvvat yo'q.";return r}
@@ -100,7 +106,8 @@ function simStart(B){const pf=preflight(B);simStop();if(window.buildWorld)buildW
  const WC=pf.WC,ex=WC.extra||{};S.ok=pf.ok&&!pf.fatal.length;
  if(B.type==='copter'){S.link=WC.works.rx;S.escLink=WC.works.escfc;S.video=B.p.vid.type==='none'?null:(WC.works.cam!==false&&WC.works.vtx);
   const wrongMotor=D.mot.some(q=>B.wires['m'+q.i]!=='M'+q.i),wrongProp=D.mot.some(q=>{const want=B.rev?(q.dir==='CW'?'CCW':'CW'):q.dir;return(B.dirs[q.i]||q.dir)!==want});
-  S.flip=wrongMotor?'motor':wrongProp?'prop':null}
+  S.flip=wrongMotor?'motor':wrongProp?'prop':null;const cf=copterFlip(B,D);
+  S.flipWhy=S.flip==='motor'?`Motor simlari noto'g'ri ESC kontaktlariga ulangan: ${cf.motors.map(i=>'M'+i).join(', ')}. Dron ag'darildi.`:S.flip==='prop'?`Parrak aylanish yo'nalishiga mos emas: ${cf.props.map(x=>`${x.i}-parrak ${x.have}, kerak ${x.want}`).join('; ')}. Dron ag'darildi.`:''}
  else{S.link=WC.works.escsig&&WC.works.xt60;S.rev=!!ex.motorReversed;
   if(B.type==='plane'){const ch=id=>B.wires['w'+id];S.ctl={ail:[ch('svA1'),ch('svA2')],elev:B.p.tail.type==='vtail'?[ch('svV1'),ch('svV2')]:[ch('svE')],rud:B.p.tail.type==='vtail'?[ch('svV1'),ch('svV2')]:[ch('svR')]}}
   else S.ctl={steer:B.wires.wservo}}
@@ -139,8 +146,10 @@ function simTick(dt){const S=SIM;if(!S)return;dt=Math.min(dt,.033);if(window.wor
   const fl=new V3(-Math.sin(S.yaw),0,-Math.cos(S.yaw)),rt=new V3(Math.cos(S.yaw),0,-Math.sin(S.yaw)),vf=S.vel.dot(fl),vr=S.vel.dot(rt);
   let tgtR=-clamp(I.roll,-1,1)*35*DEG,tgtP=-clamp(I.pitch,-1,1)*35*DEG;
   if(easy&&Math.abs(I.roll)<.05)tgtR=clamp(vr*.08,-.4,.4);if(easy&&Math.abs(I.pitch)<.05)tgtP=clamp(vf*.08,-.4,.4);
-  if(!S.landed||T>m*g*.3){S.roll+=(tgtR-S.roll)*Math.min(1,dt*8);S.pitch+=(tgtP-S.pitch)*Math.min(1,dt*8);S.yaw+=clamp(I.yaw,-1,1)*3.2*dt}
-  if(S.flip&&T>m*g*.5&&S.armed){S.flipT+=dt;S.roll+=dt*14*(S.flip==='prop'?1:-1);if(S.flipT>.15&&!S.flipMsg){S.flipMsg=1;S.status=S.flip==='prop'?"Dron ag'darildi: parrak aylanish yo'nalishiga mos emas (CW/CCW).":"Dron ag'darildi: motor simlari noto'g'ri ESC kontaktlariga ulangan (motor tartibi)."}}
+  const flipping=S.flip&&T>m*g*.5&&S.armed&&!S.fail;
+  if(!S.landed||T>m*g*.3){if(!flipping)S.roll+=(tgtR-S.roll)*Math.min(1,dt*8);S.pitch+=(tgtP-S.pitch)*Math.min(1,dt*8);S.yaw+=clamp(I.yaw,-1,1)*3.2*dt}
+  // noto'g'ri parrak/motor: ko'tarilishda ~0,3 s ichida bir tomonga ag'dariladi, so'ng halokat (yonga uchib ketmaydi)
+  if(flipping){S.flipT+=dt;S.roll+=dt*5*(S.flip==='prop'?1:-1);if(Math.abs(S.roll)>1.4){S.thr=0;crash(S,S.flipWhy);S.status=S.flipWhy}}
   if(S.motorDead){S.roll+=dt*6;S.yaw+=dt*8}
   const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(S.pitch,S.yaw,S.roll,'YXZ')),up=new V3(0,1,0).applyQuaternion(q);
   const kd=.5*rho*.012*Math.pow(B.p.frame.wb/225,2)+.004;

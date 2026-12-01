@@ -4,7 +4,7 @@
    ===================================================================== */
 'use strict';
 const isTouch=matchMedia('(pointer:coarse)').matches;
-let T=null,D=null,stepIdx=0,showLabels=true,showWireStatus=false,propTool='CW',insp=null,rebuildTimer=null,lastEdit=0;
+let T=null,D=null,stepIdx=0,showLabels=true,showWireStatus=false,propTool='CW',propToolSet=false,insp=null,rebuildTimer=null,lastEdit=0;
 
 // ---------------- yordamchi UI ----------------
 function stackToasts(){let y=68;for(const t of document.querySelectorAll('.toast')){t.style.top=y+'px';y+=t.offsetHeight+8}}
@@ -34,8 +34,10 @@ function renderHeader(){$('typeSw').innerHTML=Object.values(TYPES).map(t=>`<butt
  $('typeSw').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.t!==B.type)newDialog(b.dataset.t)});$('pName').value=B.name}
 $('pName').oninput=e=>{B.name=e.target.value.slice(0,60);saveLocal()};
 $('bUndo').onclick=undo;$('bRedo').onclick=redo;
-function undo(){if(!undoStack.length)return toast("Bekor qilinadigan amal yo'q");redoStack.push(JSON.stringify(B));const b=JSON.parse(undoStack.pop());B=migrate(b);T=TYPES[B.type];renderHeader();commit();snd('click')}
-function redo(){if(!redoStack.length)return;undoStack.push(JSON.stringify(B));B=migrate(JSON.parse(redoStack.pop()));T=TYPES[B.type];renderHeader();commit();snd('click')}
+// tarixdan tiklangandan keyin: kuygan detal, sim sxemasi va sinov (preflight) yangi holatga mos bo'lsin
+function afterHistory(){T=TYPES[B.type];stepIdx=clamp(stepIdx,0,T.steps.length-1);B.step=stepIdx;renderHeader();commit();const k=step().kind;if(k==='wiring')renderWires();else if(k==='test')startSim();snd('click')}
+function undo(){if(!undoStack.length)return toast("Bekor qilinadigan amal yo'q");redoStack.push(JSON.stringify(B));B=migrate(JSON.parse(undoStack.pop()));afterHistory()}
+function redo(){if(!redoStack.length)return;undoStack.push(JSON.stringify(B));B=migrate(JSON.parse(redoStack.pop()));afterHistory()}
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;
  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.code==='KeyY'){e.preventDefault();redo()}
  else if(e.code==='Escape'){if(insp)exitInspect();closeModal();closePop()}});
@@ -52,7 +54,7 @@ function renderSteps(){const sts=T.steps.map(stepStatus),dn=sts.filter(x=>x.done
 function goStep(i,first){if(insp)exitInspect(true);if(window.RULER&&RULER.active)RULER.toggle(false);if((window.FORGE&&FORGE.active))FORGE.cancel(true);stepIdx=clamp(i,0,T.steps.length-1);B.step=stepIdx;saveLocal();const s=step();
  if(s.kind!=='test')simStop();showWireStatus=false;
  $('wires').classList.toggle('hidden',s.kind!=='wiring');$('hud').classList.toggle('hidden',s.kind!=='test');$('vtools').classList.toggle('hidden',s.kind==='wiring');
- rebuild();renderPanel();if(s.kind==='wiring')renderWires();if(s.kind==='test')startSim();else $('simStart').classList.add('hidden');
+ rebuild();renderPanel();if(s.kind==='wiring'){wzFresh=true;renderWires()}if(s.kind==='test')startSim();else $('simStart').classList.add('hidden');
  setHint();$('panel').scrollTop=0}
 function setHint(t){const s=step(),h=$('hint');if(t){h.innerHTML=esc(t);h.classList.remove('hidden');return}
  if((window.FORGE&&FORGE.active)){h.innerHTML=FORGE.hint();h.classList.remove('hidden');return}
@@ -145,7 +147,7 @@ function cleanup(){const all=new Set();for(const s of T.steps)if(s.slots)for(con
 
 // ---------------- o'rnatish ----------------
 function correctDir(i){const q=D.mot.find(m=>m.i==i);if(!q)return'CW';return B.rev?(q.dir==='CW'?'CCW':'CW'):q.dir}
-function install(slot,quiet){if(B.inst[slot])return;if(!quiet)pushUndo();const m=slot.match(T.propSlot||/^$/);if(m&&B.type==='copter')B.dirs[m[1]]=propTool;B.inst[slot]=true;if(T.onInstall)T.onInstall(slot);if(asmOn(B)&&!quiet)setTimeout(()=>toast(`${IC('pointer')} ${esc(glossName(slotLabel(T,slot)))} stolga qo'yildi — sichqoncha bilan sudrab, sariq sharpa ko'rsatgan joyga olib boring`,3600),700);
+function install(slot,quiet){if(B.inst[slot])return;if(!quiet)pushUndo();const m=slot.match(T.propSlot||/^$/);if(m&&B.type==='copter')B.dirs[m[1]]=propToolSet?propTool:correctDir(m[1]);B.inst[slot]=true;if(T.onInstall)T.onInstall(slot);if(asmOn(B)&&!quiet)setTimeout(()=>toast(`${IC('pointer')} ${esc(glossName(slotLabel(T,slot)))} stolga qo'yildi — sichqoncha bilan sudrab, sariq sharpa ko'rsatgan joyga olib boring`,3600),700);
  if(!quiet){snd('screw');rebuild();animateDrop(slot);saveLocal();renderPanel();setHint();const L=activeSlots();if(L.every(x=>B.inst[x])){snd('ok');toast("<i class=i-ok></i> Bosqich yig'ildi")}}}
 function autoInstall(){pushUndo();const L=activeSlots();for(let k=0;k<L.length+1;k++)for(const x of L)if(!B.inst[x]&&slotAvailable(B,T,x)){const m=x.match(T.propSlot||/^$/);if(m&&B.type==='copter')B.dirs[m[1]]=correctDir(m[1]);B.inst[x]=true}
  snd('screw');commit();setHint();for(const x of L)animateDrop(x)}
@@ -159,7 +161,7 @@ function onPick(e){if(step().kind==='wiring'||step().kind==='test')return;closeP
  if(T.pick&&slot&&step().kind==='custom'){T.pick(slot);return}
  if(step().kind==='props'&&slot&&/^prop\d+$/.test(slot)){pushUndo();const i=slot.slice(4);B.dirs[i]=(B.dirs[i]||correctDir(i))==='CW'?'CCW':'CW';snd('flip');commit();return}
  const key=o.userData.label;if(key){const g=GLOSS[key];showPartCard(e,key,slot)}}
-function replacePart(slot){pushUndo();if(B.burnt)delete B.burnt[slot];delete B.inst[slot];for(const k in B.wires){}const i=T.steps.findIndex(s=>s.slots&&s.slots(B).includes(slot));saveLocal();if(i>=0)goStep(i);else commit();toast(`<i class=i-wrench></i> Kuygan detal olib tashlandi — yangisini yasab o'rnating`,2600)}
+function replacePart(slot){pushUndo();if(B.burnt)delete B.burnt[slot];delete B.inst[slot];const i=T.steps.findIndex(s=>s.slots&&s.slots(B).includes(slot));saveLocal();if(i>=0)goStep(i);else commit();toast(`<i class=i-wrench></i> Kuygan detal olib tashlandi — yangisini yasab o'rnating`,2600)}
 function showBurntCard(e,slot){closePop();const nm=glossName(slotLabel(T,slot));popEl=document.createElement('div');popEl.className='pop';
  popEl.innerHTML=`<b><i class=i-flame></i> ${esc(nm)} kuygan</b><p>Qisqa tutashuv yoki noto'g'ri kuchlanish detalni ishdan chiqardi. Simlarni to'g'rilash yetmaydi — detalni yangidan yasab o'rnatish kerak.</p><div class="row" style="margin-top:8px"><button class="btn pri" id="pRepl"><i class=i-wrench></i> Yangisini yasash</button></div>`;
  document.body.appendChild(popEl);popEl.style.left=clamp(e.clientX+10,8,innerWidth-330)+'px';popEl.style.top=clamp(e.clientY+10,8,innerHeight-popEl.offsetHeight-8)+'px';popEl.querySelector('#pRepl').onclick=()=>{closePop();replacePart(slot)}}
@@ -209,7 +211,7 @@ function propsTools(){return`<div class="card"><h3><i class=i-prop></i> Parrak y
  <p style="font-size:12.5px;color:#c4cee0;margin-bottom:8px">Har bir motor ustidagi rangli strelka uning aylanish yo'nalishini ko'rsatadi: <b style="color:#42a5f5">ko'k — CW</b>, <b style="color:#ff9800">to'q sariq — CCW</b>. Avval parrak turini tanlang, so'ng motorni bosing. O'rnatilgan parrakni bossangiz, yo'nalishi almashadi.</p>
  <div class="row" style="margin-bottom:8px"><button class="btn ${propTool==='CW'?'pri':''}" data-tool="CW"><i class=i-cw></i> CW parrak</button><button class="btn ${propTool==='CCW'?'pri':''}" data-tool="CCW"><i class=i-ccw></i> CCW parrak</button></div>
  <div class="tg"><span>Motor yo'nalishi teskari ("props out") <button class="q" data-g="cwccw">?</button></span><button class="sw ${B.rev?'on':''}" id="swRev"></button></div></div>`}
-function bindKind(P){P.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{propTool=b.dataset.tool;snd('click');renderPanel()});
+function bindKind(P){P.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{propTool=b.dataset.tool;propToolSet=true;snd('click');renderPanel()});
  const r=P.querySelector('#swRev');if(r)r.onclick=()=>{pushUndo();B.rev=!B.rev;commit()};
  if(step().kind==='wiring')bindWiringPanel(P);if(step().kind==='paint')bindPaint(P);if(step().kind==='check')bindCheck(P);if(step().kind==='test')bindTest(P);if(step().kind==='bom')bindBom(P)}
 
@@ -245,7 +247,7 @@ function bindWiringPanel(P){const g=id=>P.querySelector('#'+id);
  P.querySelectorAll('[data-replace]').forEach(b=>b.onclick=()=>replacePart(b.dataset.replace));
  g('bWClear').onclick=()=>{pushUndo();B.wires={};snd('place');commit();renderWires()};
  P.querySelector('[data-g2]').onclick=e=>pop(e.target,'solder')}
-function renderWires(){const box=$('wires');if(step().kind!=='wiring'){box.innerHTML='';return}const W=wcheck(B),pads={};
+function renderWires(){const box=$('wires');if(step().kind!=='wiring'){box.innerHTML='';return}const W=wcheck(B),pads={},hitR=wzNarrow(box)?24:14;
  const PADC={vbat:'#e53935',gnd:'#5f6368',['5v']:'#ef5350',['9v']:'#ff7043',tx:'#43a047',rx:'#e0e0e0',motor:'#c58a3a',ch:'#ff9800',esc:'#90caf9',sig:'#fdd835'};
  const short=l=>String(l).split(' (')[0],tw=t=>t.length*7.6+14;
  let s=`<svg viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet" xmlns="${SVGNS}"><defs>
@@ -277,6 +279,7 @@ function renderWires(){const box=$('wires');if(step().kind!=='wiring'){box.inner
  // detal kartochkalari: o'lchami yozuvga qarab, ustma-ust tushmasligi uchun bir-biridan va platalardan itariladi
  const cards=W.W.comps.map(c=>({c,x:c.x,y:c.y,w:Math.min(176,Math.max(118,tw(c.label.length>24?c.label.slice(0,23)+'…':c.label)+26)),h:44}));
  const obst=W.W.boards.map(b=>({x:b.x+b.w/2,y:b.y+b.h/2,w:b.w+24,h:b.h+56}));
+ if(wzNarrow(box)&&obst.length){const mx=obst.reduce((t,o)=>t+o.x,0)/obst.length,my=obst.reduce((t,o)=>t+o.y,0)/obst.length;for(const k of cards){k.x=mx+(k.x-mx)*.7}}// telefonda kartochkalarni platalarga yaqinlashtiramiz — sxema ixchamroq, kontaktlar kattaroq chiqadi
  for(let it=0;it<60;it++){let moved=false;for(let i=0;i<cards.length;i++){const a=cards[i];for(const o of[...cards.slice(i+1),...obst]){const dx=o.x-a.x,dy=o.y-a.y,ox=(a.w+o.w)/2+10-Math.abs(dx),oy=(a.h+o.h)/2+10-Math.abs(dy);if(ox>0&&oy>0){moved=true;const isB=obst.includes(o);
    if(ox<oy){const m=(dx<0?1:-1)*ox*(isB?1:.5);a.x+=m;if(!isB)o.x-=m}else{const m=(dy<0?1:-1)*oy*(isB?1:.5);a.y+=m;if(!isB)o.y-=m}}}
    a.x=clamp(a.x,a.w/2+6,1000-a.w/2-6);a.y=clamp(a.y,a.h/2+6,660-a.h/2-6)}if(!moved)break}
@@ -296,27 +299,43 @@ function renderWires(){const box=$('wires');if(step().kind!=='wiring'){box.inner
     ${pad&&showWireStatus&&works&&!bad?`<path class="flow" data-wp="${w.id}" d="${d}" fill="none" stroke="#ffe082" stroke-width="2" stroke-linecap="round"/>`:''}</g>`;
    if(pad)solder+=`<circle cx="${pad.x}" cy="${pad.y}" r="7.5" fill="url(#sold)" stroke="${col}" stroke-width="1.5"/>`;
    const t=short(w.l),pw=tw(t),stc=showWireStatus?(st==='ok'?'#2fcf7a':st==='warn'?'#ffb020':st==='bad'?'#ff3b3b':'#ffffff'):'#ffffff';
-   ends+=`<g class="wend" data-w="${w.id}" data-ok="${esc((w.ok||[]).join(' '))}" data-wk="${esc(w.kind||'')}" data-ax="${a[0]}" data-ay="${a[1]}"><circle cx="${e[0]}" cy="${e[1]}" r="${pad?6:9}" fill="${pad?'transparent':w.col}" stroke="${stc}" stroke-width="2.5"/>
+   ends+=`<g class="wend" data-w="${w.id}" data-ok="${esc((w.ok||[]).join(' '))}" data-wk="${esc(w.kind||'')}" data-ax="${a[0]}" data-ay="${a[1]}"><circle class="hit" cx="${e[0]}" cy="${e[1]}" r="${hitR}" fill="transparent" stroke="none"/><circle class="dot" cx="${e[0]}" cy="${e[1]}" r="${pad?6:9}" fill="${pad?'transparent':w.col}" stroke="${stc}" stroke-width="2.5"/>
     ${pad?'':`<g class="lb"><rect x="${e[0]+dx*19-pw/2}" y="${e[1]+dy*19-9.5}" width="${pw}" height="19" rx="5" fill="#0b1118" fill-opacity=".92" stroke="${w.col}" stroke-opacity=".8"/><text x="${e[0]+dx*19}" y="${e[1]+dy*19+4.3}" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">${esc(t)}</text></g>`}<title>${esc(c.label+' — '+w.l)}</title></g>`})}
+ {const R=[...W.W.boards.map(b=>[b.x,b.y,b.x+b.w,b.y+b.h]),...cards.filter(k=>B.inst[k.c.need]).map(k=>[k.x-k.w/2-8,k.y-k.h/2-8,k.x+k.w/2+8,k.y+k.h/2+8])];WFIT=R.length?{x0:Math.min(...R.map(r=>r[0])),y0:Math.min(...R.map(r=>r[1])),x1:Math.max(...R.map(r=>r[2])),y1:Math.max(...R.map(r=>r[3]))}:null}
  s+=wiresSvg+solder+cardsSvg+ends+'<g id="fx"></g></svg>';box.innerHTML=s+`<div class="wzoom"><button data-wz="in" title="Kattalashtirish">+</button><button data-wz="out" title="Kichraytirish">−</button><button data-wz="fit" title="Butun sxema">${IC('orbit')}</button></div>`;const svg=box.querySelector('svg');wzBind(box,svg);
  svg.querySelectorAll('.card').forEach(g=>{g.onmouseenter=()=>svg.querySelectorAll('.wire').forEach(w=>w.classList.add(w.dataset.wc===g.dataset.card?'hl':'dim'));g.onmouseleave=()=>svg.querySelectorAll('.wire').forEach(w=>w.classList.remove('hl','dim'))});
  bindWireDrag(svg,pads)}
 function padTitle(p){if(p.title)return p.title+` · ${p.id}`;return{vbat:'Batareya plusi (+)',gnd:'GND — minus / yer',['5v']:'5 V quvvat chiqishi',['9v']:'9 V quvvat chiqishi (VTX uchun)',tx:'UART TX — kontroller uzatadi (qurilmaning RX iga)',rx:'UART RX — kontroller qabul qiladi (qurilmaning TX idan)',motor:'Motor fazasi',ch:'Qabul qilgich kanali (signal + quvvat)',esc:'ESC ulagichi (8-pin)',sig:'Signal kontakti'}[p.t]+` · ${p.id}`}
 function wpath(a,e){const mx=(a[0]+e[0])/2;return`M${a[0]},${a[1]} C${mx},${a[1]} ${mx},${e[1]} ${e[0]},${e[1]}`}
 // sxemani kattalashtirish va surish (viewBox orqali): g'ildirak, +/− tugmalari, bo'sh joyni sudrash
-let WZ={x:0,y:0,w:1000,h:660};
-function wzApply(svg){svg.setAttribute('viewBox',`${WZ.x} ${WZ.y} ${WZ.w} ${WZ.h}`)}
-function wzZoom(svg,k,cx,cy){const nw=clamp(WZ.w*k,250,1000),r=nw/WZ.w;cx=cx??WZ.x+WZ.w/2;cy=cy??WZ.y+WZ.h/2;WZ={x:clamp(cx-(cx-WZ.x)*r,-150,1150-nw),y:clamp(cy-(cy-WZ.y)*r,-100,760-nw*.66),w:nw,h:nw*.66};wzApply(svg)}
-function wzBind(box,svg){wzApply(svg);const toS=ev=>{const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())};
- svg.addEventListener('wheel',ev=>{ev.preventDefault();const p=toS(ev);wzZoom(svg,ev.deltaY>0?1.15:1/1.15,p.x,p.y)},{passive:false});
- let pan=null;svg.addEventListener('pointerdown',ev=>{if(ev.target.closest('.wend,.card,.pad'))return;pan={x:ev.clientX,y:ev.clientY,v:{...WZ}};svg.setPointerCapture(ev.pointerId)});
- svg.addEventListener('pointermove',ev=>{if(!pan)return;const k=WZ.w/svg.getBoundingClientRect().width;WZ.x=pan.v.x-(ev.clientX-pan.x)*k;WZ.y=pan.v.y-(ev.clientY-pan.y)*k;wzApply(svg)});
- const up=()=>{pan=null};svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
- box.querySelectorAll('[data-wz]').forEach(b=>b.onclick=()=>{const m=b.dataset.wz;if(m==='fit'){WZ={x:0,y:0,w:1000,h:660};wzApply(svg)}else wzZoom(svg,m==='in'?1/1.3:1.3);snd('click')})}
+let WZ={x:0,y:0,w:1000,h:660},WA=.66,wzFresh=true,WFIT=null;
+// telefon: kichik ekran yoki barmoq bilan boshqariladigan qurilma — sxema kontaktlari kattaroq tegish zonasiga ega
+const wzNarrow=box=>isTouch||(box&&box.clientWidth<700);
+function wzApply(svg){svg.setAttribute('viewBox',`${WZ.x} ${WZ.y} ${WZ.w} ${WZ.h}`);if(wzNarrow(svg.parentNode)){const r=clamp(24*wzScale(svg),18,26);svg.querySelectorAll('.hit').forEach(c=>c.setAttribute('r',r))}}
+function wzScale(svg){const r=svg.getBoundingClientRect();return Math.max(WZ.w/(r.width||1),WZ.h/(r.height||1))}// 1 piksel = necha viewBox birligi
+function wzZoom(svg,k,cx,cy){const nw=clamp(WZ.w*k,wzNarrow(svg.parentNode)?150:250,1000),r=nw/WZ.w,nh=nw*WA;cx=cx??WZ.x+WZ.w/2;cy=cy??WZ.y+WZ.h/2;
+ WZ={x:clamp(cx-(cx-WZ.x)*r,-150,Math.max(-150,1150-nw)),y:clamp(cy-(cy-WZ.y)*r,Math.min(-100,760-nh),Math.max(-100,760-nh)),w:nw,h:nh};wzApply(svg)}
+// butun sxemani ekranga sig'dirish: telefonda kontent chegarasiga, kompyuterda standart ko'rinishga
+function wzFit(box,svg){const r=svg.getBoundingClientRect();WA=wzNarrow(box)&&r.width>0?r.height/r.width:.66;
+ if(wzNarrow(box)&&WFIT){const m=40,bw=WFIT.x1-WFIT.x0+m*2,bh=WFIT.y1-WFIT.y0+m*2,w=clamp(Math.max(bw,bh/WA),150,1000);WZ={x:(WFIT.x0+WFIT.x1)/2-w/2,y:(WFIT.y0+WFIT.y1)/2-w*WA/2,w,h:w*WA}}
+ else WZ={x:0,y:0,w:1000,h:1000*WA};wzApply(svg)}
+function wzBind(box,svg){if(wzFresh){wzFresh=false;wzFit(box,svg)}else{WA=wzNarrow(box)?(svg.getBoundingClientRect().height/(svg.getBoundingClientRect().width||1)||WA):.66;WZ.h=WZ.w*WA;wzApply(svg)}
+ const toS=(x,y)=>{const pt=svg.createSVGPoint();pt.x=x;pt.y=y;return pt.matrixTransform(svg.getScreenCTM().inverse())};
+ svg.addEventListener('wheel',ev=>{ev.preventDefault();const p=toS(ev.clientX,ev.clientY);wzZoom(svg,ev.deltaY>0?1.15:1/1.15,p.x,p.y)},{passive:false});
+ // bir barmoq/sichqoncha — surish, ikki barmoq — kattalashtirish (pinch) va surish
+ const ptr=new Map();let pinch=null;
+ svg.addEventListener('pointerdown',ev=>{if(ev.target.closest('.wend'))return;ptr.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});try{svg.setPointerCapture(ev.pointerId)}catch(_){}
+  if(ptr.size===2){const[a,b]=[...ptr.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2}}});
+ svg.addEventListener('pointermove',ev=>{const q=ptr.get(ev.pointerId);if(!q)return;
+  if(ptr.size>=2&&pinch){q.x=ev.clientX;q.y=ev.clientY;const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,c=toS(pinch.mx,pinch.my);
+   wzZoom(svg,pinch.d/d,c.x,c.y);const kk=wzScale(svg);WZ.x-=(mx-pinch.mx)*kk;WZ.y-=(my-pinch.my)*kk;wzApply(svg);pinch={d,mx,my};return}
+  const kk=wzScale(svg);WZ.x-=(ev.clientX-q.x)*kk;WZ.y-=(ev.clientY-q.y)*kk;q.x=ev.clientX;q.y=ev.clientY;wzApply(svg)});
+ const up=ev=>{ptr.delete(ev.pointerId);pinch=null;};svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+ box.querySelectorAll('[data-wz]').forEach(b=>b.onclick=()=>{const m=b.dataset.wz;if(m==='fit')wzFit(box,svg);else wzZoom(svg,m==='in'?1/1.3:1.3);snd('click')})}
 function bindWireDrag(svg,pads){let drag=null;const toSvg=ev=>{const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())};
  const mark=ok=>svg.querySelectorAll('.pad').forEach(g=>{g.classList.remove('ok','no');if(ok&&pads[g.dataset.pad])g.classList.add(ok.includes(g.dataset.pad)?'ok':'no')});
  svg.addEventListener('pointerdown',ev=>{const g=ev.target.closest('.wend');if(!g)return;ev.preventDefault();try{svg.setPointerCapture(ev.pointerId)}catch(_){}
-  drag={g,id:g.dataset.w,a:[+g.dataset.ax,+g.dataset.ay],paths:[...svg.querySelectorAll(`[data-wp="${CSS.escape(g.dataset.w)}"]`)],lb:g.querySelector('.lb'),c:g.querySelector('circle'),c0:[+g.querySelector('circle').getAttribute('cx'),+g.querySelector('circle').getAttribute('cy')]};
+  drag={g,id:g.dataset.w,a:[+g.dataset.ax,+g.dataset.ay],paths:[...svg.querySelectorAll(`[data-wp="${CSS.escape(g.dataset.w)}"]`)],lb:g.querySelector('.lb'),c:g.querySelector('.dot'),c0:[+g.querySelector('.dot').getAttribute('cx'),+g.querySelector('.dot').getAttribute('cy')]};
   // o'quv rejimi: mos kontaktlar yashil, mos kelmaydiganlari xira (simni ulash qoidasini ko'rsatadi)
   let ok=(g.dataset.ok||'').split(' ').filter(Boolean);if(!ok.length&&(g.dataset.wk==='tx'||g.dataset.wk==='rx')){const want=g.dataset.wk==='tx'?'rx':'tx';ok=Object.keys(pads).filter(id=>pads[id]&&pads[id].t===want)}
   mark(ok.length?ok:null);audioInit()});
@@ -335,7 +354,7 @@ function sparkAt(x,y){const svg=document.querySelector('#wires svg');if(!svg)ret
  let h='';for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3,l=18+Math.random()*26;h+=`<line x1="${x}" y1="${y}" x2="${x+Math.cos(a)*l}" y2="${y+Math.sin(a)*l}" stroke="${i%3?'#ffd54f':'#fff'}" stroke-width="${1.5+Math.random()*2}" stroke-linecap="round"/>`}
  h+=`<circle cx="${x}" cy="${y}" r="16" fill="#fff59d" class="flash"/>`;for(let i=0;i<5;i++)h+=`<circle cx="${x+(Math.random()-.5)*18}" cy="${y}" r="${7+Math.random()*7}" fill="#555" class="smoke" style="animation-delay:${i*.12}s"/>`;
  g.innerHTML=h;svg.appendChild(g);setTimeout(()=>g.remove(),2200)}
-function nearPad(p,pads){let best=null,bd=26;for(const id in pads){const q=pads[id],d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=q}}return best}
+function nearPad(p,pads){const sv=document.querySelector('#wires svg');let best=null,bd=sv&&wzNarrow($('wires'))?Math.max(26,34*wzScale(sv)):26;for(const id in pads){const q=pads[id],d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=q}}return best}
 
 // ---------------- dizayn ----------------
 function paintPanel(){return`<div class="card"><h3><i class=i-palette></i> Ranglar</h3>${T.paint.map(([k,l])=>`<div class="tg"><span>${esc(l)}</span><input type="color" data-col="${k}" value="${B.col[k]}" style="width:54px;height:30px;border:0;background:none"></div>`).join('')}
@@ -396,8 +415,8 @@ function ctrlHTML(){const C=CTRL[B.type]||{},L=C[simMode()]||C.easy||C.manual||[
 function modeHTML(){const M=MODES[B.type];if(!M)return'';return`<div class="seg">${M.map(([k,l,t])=>`<button data-mode="${k}" class="${simMode()===k?'on':''}" title="${esc(t)}">${esc(l)}</button>`).join('')}</div><p class="note">${esc(M.find(m=>m[0]===simMode())[2])}</p>`}
 function fixStep(pf){if(pf.miss&&pf.miss.length)return T.steps.findIndex(s=>s.slots&&s.kind!=='paint'&&s.slots(B).some(x=>!B.inst[x]));return T.steps.findIndex(s=>s.kind==='wiring')}
 function testPanel(){const pf=preflight(B);
- const items=[];if(!pf.ok)items.push({lvl:'bad',t:pf.block});for(const f of pf.fatal)items.push({lvl:'bad',t:f.t,why:f.why,ic:'bolt'});
- if(pf.ok&&!pf.fatal.length)items.push({lvl:'ok',t:"Yig'ish tugallangan — sinovga tayyor",why:"Simlar yoki parraklardagi xatolar sinovda o'zini ko'rsatadi — xuddi haqiqiy hayotdagidek."});
+ const items=[];if(!pf.ok)items.push({lvl:'bad',t:pf.block});for(const f of pf.fatal)items.push({lvl:'bad',t:f.t,why:f.why,ic:'bolt'});for(const w of pf.warn||[])items.push({lvl:'warn',t:w.t,why:w.why,ic:'bolt'});
+ if(pf.ok&&!pf.fatal.length&&!(pf.warn||[]).length)items.push({lvl:'ok',t:"Yig'ish tugallangan — sinovga tayyor",why:"Simlar yoki parraklardagi xatolar sinovda o'zini ko'rsatadi — xuddi haqiqiy hayotdagidek."});
  return`${items.map(i=>`<div class="iss ${i.lvl}"><b>${IC(i.ic||{bad:'bad',ok:'ok'}[i.lvl])} ${esc(i.t)}</b>${i.why?`<span>${esc(i.why)}</span>`:''}</div>`).join('')}
  <div class="card"><h3><i class=i-gamepad></i> Boshqaruv</h3>${modeHTML()}${ctrlHTML()}
  <div class="row" style="margin:10px 0 8px"><button class="btn pri" id="bArm"><i class=i-play></i> Boshlash</button><button class="btn" id="bReset"><i class=i-ccw></i> Qaytadan</button></div>
@@ -423,7 +442,7 @@ let hudT=0;function updateHud(force){const S=SIM;if(!S)return;const n=performanc
  $('hudMsg').textContent=S.status;$('hudMsg').classList.toggle('hidden',!S.status);
  const tl=$('telem');if(tl)tl.innerHTML=[['Maks. tezlik',fmt(S.maxV*3.6)+' km/soat'],['Maks. balandlik',fmt(S.maxH,1)+' m'],['Sarflangan',fmt(S.used)+' mAh'],['Min. kuchlanish',S.minV<99?fmt(S.minV,1)+' V':'—']].map(([l,v])=>`<div class="kv"><small>${l}</small><b>${v}</b></div>`).join('');
  if(S.fail&&$('hudFail').classList.contains('hidden')){$('hudFail').innerHTML=`<div><h3><i class=i-explode></i> ${esc(S.fail.t)}</h3><p style="color:#c4cee0;margin-bottom:12px">${esc(S.fail.why)}</p><button class="btn pri" id="bFailR"><i class=i-ccw></i> Qaytadan</button></div>`;$('hudFail').classList.remove('hidden');$('bFailR').onclick=()=>startSim()}
- if(S.armed&&!S.fail&&S.t>15&&(GND(S.B.type)?S.maxV>Math.min(3,S.D.vTop*.4):S.maxH>2)&&!(B.passed&&B.passed[B.type])){B.passed=Object.assign(B.passed||{},{[B.type]:true});saveLocal();renderSteps();toast('<i class=i-trophy></i> Sinov muvaffaqiyatli o\'tdi!')}}
+ if(S.armed&&!S.fail&&S.t>15&&(GND(S.B.type)?S.maxV>Math.min(3,S.D.vTop*.4):S.maxH>2)&&!(B.passed&&B.passed[B.type])){B.passed=Object.assign(B.passed||{},{[B.type]:true});saveLocal();renderSteps();if(window.CELEBRATE)CELEBRATE();toast('<i class=i-trophy></i> Sinov muvaffaqiyatli o\'tdi!')}}
 const mmss=v=>{v=Math.max(0,Math.round(v));return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')};
 function bindStick(id,st){const el=$(id),k=el.querySelector('i');let pid=null;const mv=e=>{const r=el.getBoundingClientRect(),R=r.width/2;let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}st.x=x;st.y=y;k.style.transform=`translate(${x*R*.6}px,${y*R*.6}px)`};
  el.addEventListener('pointerdown',e=>{pid=e.pointerId;el.setPointerCapture(pid);mv(e)});el.addEventListener('pointermove',e=>{if(e.pointerId===pid)mv(e)});
@@ -511,7 +530,9 @@ $('bShare').onclick=()=>{const link=B.id&&NET.base?NET.base+'/?b='+B.id:'';
  <div class="card" style="margin-top:10px"><h3><i class=i-cloud></i> Serverga saqlash</h3>${NET.online?`<div class="tg"><span>Galereyada hammaga ko'rinsin</span><button class="sw ${B.pub?'on':''}" id="swPub"></button></div>
   <div class="row" style="margin:8px 0"><button class="btn pri" id="bSave"><i class=i-save></i> ${B.id?'Yangilash':'Saqlash'}</button></div>${link?`<input class="inp" readonly value="${esc(link)}" id="lnk"><div class="row" style="margin:8px 0"><button class="btn" id="bCopyL"><i class=i-clipboard></i> Havolani nusxalash</button></div>`:''}`
   :`<p style="color:#c4cee0;margin-bottom:8px">Server ulanmagan — quyidagi fayl orqali ulashing.</p>`}</div>
+ ${window.HSHARE&&HSHARE.ok()?`<div class="card"><h3><i class=i-link></i> Havola (serversiz)</h3><p style="font-size:12.5px;color:var(--mu);margin-bottom:8px">Butun loyiha havolaning ichiga siqiladi — akkaunt va server shart emas.</p><div class="row"><button class="btn" id="bHashL"><i class=i-clipboard></i> Havolani nusxalash</button></div></div>`:''}
  <div class="card"><h3><i class=i-folder></i> Fayl</h3><p style="font-size:12.5px;color:var(--mu);margin-bottom:8px">Loyihani .json fayl sifatida yuklab oling va boshqa kompyuterda oching.</p><div class="row" style="margin-bottom:8px"><button class="btn" id="bExp"><i class=i-download></i> Yuklab olish</button><label class="btn" style="cursor:pointer"><i class=i-upload></i> Fayldan ochish<input type="file" id="fImp" accept=".json,application/json" hidden></label></div></div>`);
+ const hl=$('bHashL');if(hl)hl.onclick=async()=>{const l=await HSHARE.link();if(l.length>8000)toast("Loyiha katta — havola uzun bo'ldi, fayl orqali ulashing");copyText(l)};
  const sp=$('swPub');if(sp)sp.onclick=()=>{B.pub=!B.pub;sp.classList.toggle('on',B.pub);saveLocal()};
  const sv=$('bSave');if(sv)sv.onclick=async()=>{if(!NET.user)return authDialog(()=>$('bShare').onclick());sv.disabled=true;sv.textContent='…';
   const body={name:B.name||'Nomsiz loyiha',type:B.type,public:!!B.pub,data:B,summary:summary(),thumb:thumb()};
@@ -549,6 +570,6 @@ function loop(t){const raw=Math.max(0,(t-lastT)/1000),dt=Math.min(.05,raw);lastT
  const saved=loadLocal();setProject(saved||newProject('copter'));
  requestAnimationFrame(loop);
  NET.init().then(()=>{const slug=new URLSearchParams(location.search).get('b');if(slug&&NET.online)openShared(slug)});
- if(!saved)setTimeout(()=>newDialog('copter'),600);
+ if(!saved&&!/^#p=/.test(location.hash))setTimeout(()=>newDialog('copter'),600);
  window.__k={get B(){return B},get D(){return D},T:()=>T,goStep,install,autoInstall,wcheck,get SIM(){return SIM},simArm,NET,enterInspect,exitInspect,setProject,newProject};
 })();

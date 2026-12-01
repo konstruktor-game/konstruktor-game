@@ -13,7 +13,8 @@ const DCM={130:{n:'130 (kichik, 3–6 V)',vr:4.5,kv:4000,irun:.25,pm:2,w:18,d:20
 // quyosh paneli: nominal kuchlanish va to'liq quyoshdagi tok (yorug'lik ~1000 W/m²), og'irlik, o'lchami (mm)
 const SOL={s1:{n:'Kichik 6 V · 1 W',v:6,i:.17,w:40,a:110,b:70},s2:{n:"O'rta 6 V · 2 W",v:6,i:.33,w:70,a:165,b:110},s5:{n:'Katta 12 V · 5 W',v:12,i:.42,w:180,a:250,b:180}};
 const LEDC={red:'#ff2d2d',green:'#2dff6a',blue:'#3d8bff',yellow:'#ffd02d',white:'#f4f7ff'};
-const ROT={0:'0°',90:'90°',180:'180°',270:'270°'};
+const RSTEPS=[15,45,90],RA=['rx','ry','rz'];
+const rstepOf=B=>{const v=B.p.free&&+B.p.free.rstep;return RSTEPS.includes(v)?v:90};
 const txt=(k,l,max=24)=>({k,l,type:'text',max}),sel=(k,l,o,g)=>({k,l,type:'sel',o,g}),num=(k,l,min,max,step,u,g)=>({k,l,min,max,step,u,g});
 // detallar kutubxonasi: nomi, ikonka, lug'at kaliti, parametrlari, standart qiymatlar
 const KIND={
@@ -35,6 +36,7 @@ const KIND={
  gear:{n:'Shesterna',ic:'gear',g:'fgear',f:[num('zt','Tishlar soni',8,80,1,'ta'),num('m','Modul',.3,2,.1,'mm'),num('t','Qalinligi',2,15,1,'mm'),sel('mat','Material',MATS,'material')],def:{zt:30,m:1,t:5,mat:'plastic',col:'#eceff1'}},
  axle:{n:"Val (o'q)",ic:'ruler',g:'faxle',f:[num('d','Diametri',2,12,1,'mm'),num('len','Uzunligi',10,300,1,'mm'),sel('mat','Material',MATS,'material')],def:{d:4,len:80,mat:'steel',col:'#cfd8dc'}},
  bracket:{n:'Burchak (L-kronshteyn)',ic:'layers',g:'fbracket',f:[num('a','Tomoni',10,100,1,'mm'),num('w','Eni',8,60,1,'mm'),num('t','Qalinligi',1,5,.5,'mm'),sel('mat','Material',MATS,'material')],def:{a:30,w:20,t:2,mat:'alu',col:'#b0b6bf'}},
+ servobr:{n:'Servo kronshteyni',ic:'layers',g:'fservobr',f:[sel('mat','Material',MATS,'material')],def:{mat:'alu',col:'#b0b6bf'}},
  sphere:{n:'Shar / gumbaz',ic:'dot',g:'fsphere',f:[num('d','Diametri',10,300,1,'mm'),sel('half','Shakli',{0:"To'liq shar",1:'Yarim shar (gumbaz)'}),sel('mat','Material',MATS,'material')],def:{d:60,half:'0',mat:'plastic',col:'#ffb300'}},
  solar:{n:'Quyosh paneli',ic:'sun',g:'fsolar',el:2,f:[sel('sp','Turi',Object.fromEntries(Object.entries(SOL).map(([k,v])=>[k,v.n])))],def:{sp:'s1',col:'#0d47a1'}},
  esc:{n:'ESC (tezlik regulyatori)',ic:'chip',g:'esc',el:1,f:[num('a','Maksimal tok',6,80,1,'A')],def:{a:20,col:'#263238'}},
@@ -45,12 +47,13 @@ const KIND={
  sticker:{n:'Stiker (yorliq)',ic:'tag',g:'fsticker',f:[sel('st','Dizayn',{text:"O'z yozuvim",warn:'Ehtiyot: tok!',pol:'Qutblar + / −',logo:'Konstruktor belgisi',arrow:"Yo'nalish strelkasi",num:'Raqam / harf',stripe:'Poyga chiziqlari',qr:'Shtrix-kod (seriya raqami)'}),txt('tx','Yozuv'),
    num('w','Eni',10,250,1,'mm'),sel('shape','Shakli',{rect:"To'rtburchak",round:'Yumaloq burchakli',circle:'Doira'}),sel('fin','Sirti',{gloss:'Yaltiroq vinil',matte:'Mat',metal:'Metallik (folga)'})],def:{st:'text',tx:'MENING ROBOTIM',w:60,shape:'round',fin:'gloss',col:'#ffb020',tc:'#111111'}}};
 // kutubxona bo'limlari (Tinkercad va robot to'plamlaridagi kabi guruhlash)
-const CATS=[['build','Konstruksiya',['plate','beam','box','tube','bracket','sphere','sticker']],['move',"Harakat",['dcmotor','bldc','prop','wheel','gear','axle','servo']],['el','Elektr',['battery','solar','sw','btn','pot','esc','led','buzzer','ldr','mcu','sensor','camera']]];
+const CATS=[['build','Konstruksiya',['plate','beam','box','tube','bracket','servobr','sphere','sticker']],['move',"Harakat",['dcmotor','bldc','prop','wheel','gear','axle','servo']],['el','Elektr',['battery','solar','sw','btn','pot','esc','led','buzzer','ldr','mcu','sensor','camera']]];
 const EL_I={led:.02,servo:.15,camera:.15,sensor:.015,mcu:.05,esc:.05,buzzer:.03,ldr:.005};
 Object.assign(GLOSS,{
  fgear:{n:'Shesterna',en:'Gear',w:"Tishli g'ildirak: aylanishni bir valdan boshqasiga uzatadi. Modul — tish o'lchami, diametri = modul × tishlar soni.",y:"Katta va kichik shesterna juftligi tezlikni pasaytirib, kuchni (momentni) oshiradi.",h:"Juftlikdagi ikkala shesterna moduli bir xil bo'lishi shart, aks holda tishlar ilashmaydi."},
  faxle:{n:"Val (o'q)",en:'Axle',w:"Po'lat yoki alyuminiy tayoqcha: g'ildirak, shesterna yoki parrak unga o'rnatiladi.",y:"Aylanuvchi detallarni bir o'qda ushlab turadi.",h:"Yuk ko'p bo'lsa yo'g'onroq val oling; podshipnik yoki vtulka ishqalanishni kamaytiradi."},
  fbracket:{n:'Burchak (L-kronshteyn)',en:'L-bracket',w:"90° egilgan metall yoki plastik plastinka, teshiklari bilan.",y:"Ikki detalni to'g'ri burchak ostida vint bilan mahkamlaydi: masalan, motorni plastinaga.",h:"Qalinroq burchak — qattiqroq birikma."},
+ fservobr:{n:'Servo kronshteyni',en:'Servo bracket',w:"U shaklidagi kronshteyn: mikro servoni ushlab turadi va uning shoxiga yana bir detalni bog'laydi.",y:"Robot qo'l bo'g'inlari, kamera aylantirgich (pan-tilt) yasashda.",h:"Servo korpusini ikki vint bilan qisib mahkamlang; shoxning teshiklari M2 vintga mos."},
  fsphere:{n:'Shar / gumbaz',en:'Sphere / dome',w:"Shar yoki yarim shar shaklidagi qobiq.",y:"Kuzov, burun qismi, robot boshi yoki dekor uchun.",h:"Yarim shar — qopqoq va gumbaz uchun qulay."},
  fsolar:{n:'Quyosh paneli',en:'Solar panel',w:"Yorug'likni elektr tokiga aylantiradi (kremniy elementlar).",y:"Batareyasiz ishlaydigan o'yinchoq va stansiyalar uchun manba.",h:"Tok yorug'likka bog'liq: soyada 5–10 baravar kamayadi. Motor ko'p tok olsa — panel kuchlanishi tushib ketadi."},
  fbtn:{n:'Tugma (knopka)',en:'Push button',w:"Bosib turilganda zanjirni ulaydigan kalit; qo'yib yuborilsa — uziladi.",y:"Qo'ng'iroq, o'yin boshqaruvi, Arduino ga buyruq berish.",h:"O'chirgichdan farqi: holatini eslab qolmaydi (faqat bosilganda ishlaydi)."},
@@ -61,7 +64,7 @@ Object.assign(GLOSS,{
  fbuzzer:{n:'Buzzer',en:'Buzzer',w:"Kichik ovoz chiqargich (pyezo yoki elektromagnit).",y:"Signal, ogohlantirish yoki ovozli indikator.",h:"Faol (active) buzzer o'zi ovoz chiqaradi; passiv buzzerga Arduino chastota beradi."}});
 const items=B=>(B.p.free&&B.p.free.items)||[];
 const it=(kind,x,y,z,o={})=>Object.assign({kind,x,y,z,rx:0,ry:0,rz:0},KIND[kind].def,o);
-const r360=v=>((+v||0)%360+360)%360,tpl=L=>{let n=0;return{items:L.map(o=>{o.rx=r360(o.rx);o.ry=r360(o.ry);o.rz=r360(o.rz);return Object.assign({id:'i'+(++n)},o,{goal:{x:o.x,y:o.y,z:o.z,rx:o.rx,ry:o.ry,rz:o.rz},placed:false})})}};
+const r360=v=>((+v||0)%360+360)%360,rnd2=v=>{v=Math.round(r360(v)*100)/100;return v>=360?0:v},tpl=L=>{let n=0;return{items:L.map(o=>{o.rx=r360(o.rx);o.ry=r360(o.ry);o.rz=r360(o.rz);return Object.assign({id:'i'+(++n)},o,{goal:{x:o.x,y:o.y,z:o.z,rx:o.rx,ry:o.ry,rz:o.rz},placed:false})})}};
 const T={id:'free',name:'Erkin konstruktor',ic:'tools',desc:"Alohida detallardan istalgan narsa: ventilyator, fonar, mashina, tegirmon yoki o'z g'oyangiz.",defPreset:'fan',defPurpose:'free',
  purposes:{free:{t:'Erkin',note:"O'z g'oyangiz"}},colors:{},paint:[],
  spec:{free:{t:'Loyiha',ic:'tools',f:[]}},
@@ -114,7 +117,7 @@ function weight(o){const m=o.mat&&DENS[o.mat]||1;switch(o.kind){
  case'sw':return 4;case'led':return (+o.ls/5||1)**2;case'servo':return o.sk==='std'?40:9;case'camera':return 12;case'sensor':return 9;case'mcu':return 25;
  case'gear':{const r=o.m*o.zt/2;return Math.PI*r*r*o.t*.75/1000*m}case'axle':return Math.PI*(o.d/2)**2*o.len/1000*m;case'bracket':return 2*o.a*o.w*o.t/1000*m;
  case'sphere':{const r=o.d/2,sh=Math.min(3,Math.max(1,o.d*.02));return 4*Math.PI*r*r*sh/1000*m*(+o.half?.5:1)}case'solar':return SOL[o.sp].w;case'esc':return 8+o.a*.6;case'buzzer':return 3;
- case'btn':return o.bk==='big'?5:1.5;case'pot':return 6;case'ldr':return .5;case'sticker':return o.w*stH(o)*.00035}return 0}
+ case'btn':return o.bk==='big'?5:1.5;case'pot':return 6;case'ldr':return .5;case'servobr':return 9*(DENS[o.mat]||1)/2.7;case'sticker':return o.w*stH(o)*.00035}return 0}
 function axisUp(o){const e=new THREE.Euler(o.rx*DEG,o.ry*DEG,o.rz*DEG);return new V3(0,1,0).applyEuler(e)}
 const runTxt=D=>D.solar?'quyosh bor ekan':D.tRun?fmt(D.tRun)+' daq':'—';
 // ---------- geometriya: har detalning mahalliy chegaralari (mm) va dunyodagi qutisi (AABB) ----------
@@ -165,8 +168,13 @@ function ext(o){const h=(x,y,z)=>[-x,-y,-z,x,y,z];switch(o.kind){
  case'sw':return[-8.5,-8,-6,8.5,4,6];case'led':{const k=+o.ls/5||1;return[-3*k,-7,-3*k,3*k,3.5+4.25*k,3*k]}case'servo':return o.sk==='std'?[-21,-19,-10,21,22,10]:[-12,-12,-6,12,14,6];case'camera':return h(10,10,10);
  case'sensor':return[-22.5,-16,-19,22.5,10,2];case'mcu':return[-40.3,-1,-26.7,34.3,10,26.7];case'gear':{const r=o.m*(o.zt+2)/2;return h(r,o.t/2,r)}case'axle':return h(o.len/2,o.d/2,o.d/2);
  case'bracket':return[-o.w/2,0,0,o.w/2,o.a,o.a];case'sphere':return[-o.d/2,+o.half?0:-o.d/2,-o.d/2,o.d/2,o.d/2,o.d/2];case'solar':{const p=SOL[o.sp];return h(p.a/2,1.5,p.b/2)}
- case'esc':return h(12,4,20);case'buzzer':return h(6,5,6);case'btn':return o.bk==='big'?[-9,-4,-9,9,9,9]:[-6,-4,-6,6,5,6];case'pot':return[-8,-6,-8,8,16,8];case'ldr':return[-3,-1,-3,3,12,3];case'sticker':return[-o.w/2,0,-stH(o)/2,o.w/2,.4,stH(o)/2]}return h(5,5,5)}
-function aabb(o){const e=ext(o),E=new THREE.Euler(o.rx*DEG,o.ry*DEG,o.rz*DEG),mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9],v=new V3();
+ case'esc':return h(12,4,20);case'buzzer':return h(6,5,6);case'btn':return o.bk==='big'?[-9,-4,-9,9,9,9]:[-6,-4,-6,6,5,6];case'pot':return[-8,-6,-8,8,16,8];case'ldr':return[-3,-1,-3,3,12,3];case'servobr':return[-14,0,-9,14,26,9];case'sticker':return[-o.w/2,0,-stH(o)/2,o.w/2,.4,stH(o)/2]}return h(5,5,5)}
+// silindrsimon detallar (o'q, radius, yarim uzunlik) va to'liq shar: qiya burchakda quti uchlari emas, haqiqiy sirt bo'yicha chegara
+const ROUND={tube:o=>['y',o.d/2,o.len/2],wheel:o=>['x',o.d/2,o.w/2],axle:o=>['x',o.d/2,o.len/2],gear:o=>['y',o.m*(o.zt+2)/2,o.t/2]};
+function aabb(o){const E=new THREE.Euler(o.rx*DEG,o.ry*DEG,o.rz*DEG),mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9],v=new V3(),rd=ROUND[o.kind];
+ if(rd||(o.kind==='sphere'&&!+o.half)){let u=[0,0,0],r,h;if(rd){const q=rd(o);r=q[1];h=q[2];const a=new V3(q[0]==='x'?1:0,q[0]==='y'?1:0,0).applyEuler(E);u=[a.x,a.y,a.z]}else{r=o.d/2;h=0}
+  for(let k=0;k<3;k++){const w=Math.abs(u[k])*h+r*Math.sqrt(Math.max(0,1-u[k]*u[k])),c=[o.x,o.y,o.z][k];mn[k]=c-w;mx[k]=c+w}return{mn,mx}}
+ const e=ext(o);
  for(let i=0;i<8;i++){v.set(i&1?e[3]:e[0],i&2?e[4]:e[1],i&4?e[5]:e[2]).applyEuler(E);const p=[v.x+o.x,v.y+o.y,v.z+o.z];for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],p[k]);mx[k]=Math.max(mx[k],p[k])}}return{mn,mx}}
 const touch=(a,b,g=1.5)=>[0,1,2].every(k=>a.mn[k]-g<=b.mx[k]&&b.mn[k]-g<=a.mx[k]);
 // yerga (y = 0) tayangan detallardan boshlab tutashganlarini yig'amiz — qolganlari havoda osilib turibdi
@@ -245,7 +253,7 @@ T.build=(B,D,ctx)=>{const X=!!window.XRAY;
    case'beam':{const L=o.len/10,w=o.w/10;g.add(tagP(box(L,w,w,M,0,0,0),'Profil',1));
     if(o.mat==='alu'||o.mat==='steel'){const sl=mPlastic('#1b1d20',.6);for(const[y,z,a,b]of[[w/2,0,w*.28,.06],[-w/2,0,w*.28,.06],[0,w/2,.06,w*.28],[0,-w/2,.06,w*.28]])g.add(tagP(box(L*.995,a===w*.28?.05:a,b===.06?w*.28:b,sl,0,y,z),'T-ariqchalar (profil pazlari)',2));
      for(const s2 of[-1,1])g.add(tagP(box(.04,w*.96,w*.96,mPlastic('#2a2d31',.5),s2*L/2,0,0),'Uchidagi qopqoqlar',3))}break}
-   case'box':{const w=o.w/10,h=o.h/10,d=o.d/10,t=o.wall/10;g.add(tagP(box(w,t,d,M,0,-h/2+t/2,0),'Tub',1));for(const s of[-1,1]){g.add(tagP(box(t,h,d,M,s*(w/2-t/2),0,0),'Yon devorlar',2));g.add(tagP(box(w,h,t,M,0,0,s*(d/2-t/2)),'Old va orqa devor',2))}g.add(tagP(box(w,t,d,M,0,h/2-t/2,0),'Qopqoq',3));break}
+   case'box':{const w=o.w/10,h=o.h/10,d=o.d/10,t=o.wall/10;g.add(tagP(box(w,t,d,M,0,-h/2+t/2,0),'Tub',1));for(const s of[-1,1]){g.add(tagP(box(t,h,d,M,s*(w/2-t/2),0,0),'Yon devorlar',2));g.add(tagP(box(w,h,t,M,0,0,s*(d/2-t/2)),'Old va orqa devor',2))}g.add(tagP(box(w,t,d,M,0,h/2-t/2,0),'Qopqoq',3));if(w>3&&d>3)for(const[sx,sz]of[[1,1],[1,-1],[-1,1],[-1,-1]])g.add(tagP(cyl(.2,.2,.1,mMetal('#c0c4c9',.3),sx*(w/2-.6),h/2+.04,sz*(d/2-.6),6),'Qopqoq vintlari',4));break}
    case'tube':{const tb=new THREE.Mesh(GEO(`ftube${o.d},${o.len}`,()=>new THREE.CylinderGeometry(o.d/20,o.d/20,o.len/10,32,1,true)),M===mm?MAT('ftd'+c+o.mat,()=>{const q=mm.clone();q.side=THREE.DoubleSide;return q}):M);tb.castShadow=true;g.add(tagP(tb,'Truba devori',1));
     for(const s of[-1,1]){const r=new THREE.Mesh(new THREE.RingGeometry(o.d/20-o.wall/10,o.d/20,32),mPlastic('#333',.5));r.rotation.x=s*Math.PI/2;r.position.y=s*o.len/20;r.userData.dispose=true;g.add(tagP(r,"Uchlari (halqa)",2))}break}
    case'dcmotor':{const d=DCM[o.size],r=d.d/20,l=d.l/10,ml=mMetal('#c4c9cf',.22);
@@ -321,6 +329,9 @@ T.build=(B,D,ctx)=>{const X=!!window.XRAY;
    case'bracket':{const a=o.a/10,w=o.w/10,t=o.t/10;g.add(tagP(box(w,t,a,M,0,t/2,a/2),'Gorizontal tomoni',1));g.add(tagP(box(w,a,t,M,0,a/2,t/2),'Vertikal tomoni',1));
     const gs=new THREE.Shape([new THREE.Vector2(0,0),new THREE.Vector2(a*.45,0),new THREE.Vector2(0,a*.45)]),gg=new THREE.ExtrudeGeometry(gs,{depth:t,bevelEnabled:false});gg.rotateY(-Math.PI/2);gg.translate(t/2,t,t);const gu=new THREE.Mesh(gg,M);gu.userData.dispose=true;gu.castShadow=true;g.add(tagP(gu,"Qovurg'a (mustahkamlik)",2));
     for(const dz of[a*.62]){g.add(tagP(cyl(.17,.17,t+.02,mPlastic('#0b0b0b',.8),0,t/2,dz,12),'Vint teshiklari',3));const h2=cyl(.17,.17,t+.02,mPlastic('#0b0b0b',.8),0,dz,t/2,12);h2.rotation.x=Math.PI/2;g.add(tagP(h2,'Vint teshiklari',3))}break}
+   case'servobr':{const t=.15,mt=M;g.add(tagP(box(2.8,t,1.8,mt,0,t/2,0),'Taglik',1));for(const sx of[-1,1]){g.add(tagP(box(t,2.6,1.8,mt,sx*(1.4-t/2),1.3,0),'Yon devor',1));const hl=cyl(.2,.2,t+.02,mPlastic('#0b0b0b',.8),sx*(1.4-t/2),2.0,0,12);hl.rotation.z=Math.PI/2;g.add(tagP(hl,'Servo vinti teshigi',2))}
+    g.add(tagP(box(2.8,t,.5,mt,0,2.6,0),'Yuqori ustama',1));for(const dx of[-.8,.8])g.add(tagP(cyl(.14,.14,t+.02,mPlastic('#0b0b0b',.8),dx,t/2,0,12),'Montaj teshiklari',2));
+    for(const dx of[-.9,.9])g.add(tagP(cyl(.2,.2,.12,mMetal('#c0c4c9',.3),dx,t+.06,0,6),'Vintlar (M2)',3));break}
    case'sphere':{const r=o.d/20,half=+o.half,sg=new THREE.Mesh(GEO(`fsph${o.d},${half}`,()=>new THREE.SphereGeometry(r,48,half?16:32,0,Math.PI*2,0,half?Math.PI/2:Math.PI)),half&&M===mm?MAT('fsd'+c+o.mat,()=>{const q=mm.clone();q.side=THREE.DoubleSide;return q}):M);sg.castShadow=true;g.add(tagP(sg,half?'Gumbaz qobig\'i':'Shar',1));
     if(half){const rg=new THREE.Mesh(GEO(`fsphr${o.d}`,()=>new THREE.TorusGeometry(r,Math.max(.05,r*.03),8,48)),mPlastic('#263238',.5));rg.rotation.x=Math.PI/2;g.add(tagP(rg,'Chet halqasi (mahkamlash)',2))}break}
    case'solar':{const p=SOL[o.sp],A=p.a/10,Bb=p.b/10,cs=2.6,nx=Math.max(2,Math.floor((A-.6)/cs)),nz=Math.max(2,Math.floor((Bb-.6)/cs)),cw=(A-.6)/nx,cd=(Bb-.6)/nz;
@@ -382,7 +393,8 @@ T.panel=(B,D)=>{const L=items(B);if(SEL&&!L.find(o=>o.id===SEL))SEL=null;const s
   <div class="ftools"><button class="btn sm" id="fGround" title="Detalning eng past nuqtasini yerga (Y = 0) tushiradi">${IC('down')} Yerga qo'yish</button><button class="btn sm" id="fStack" title="Ostidagi eng baland detal ustiga qo'yadi">${IC('layers')} Ustiga qo'yish</button><button class="btn sm" id="fCenter" title="X va Z ni 0 ga — modelning o'rtasiga">${IC('target')} O'rtaga</button></div>
   <p class="note" style="margin:4px 0 0">Blender kabi: <b>G</b> — surish, <b>R</b> — burish, <b>S</b> — o'lcham, keyin <b>X/Y/Z</b> va raqam, <b>Enter</b>. Shift+D — nusxa. Strelkalar, PgUp/PgDn — surish, Delete — o'chirish.</p>
   <h3 style="margin-top:8px;display:flex;align-items:center;gap:6px">${IC('cw')} Burilish${s.goal&&!s.placed&&B.inst[s.id]?`<span class="frot ${sameRot(s,s.goal)?'ok':''}">${sameRot(s,s.goal)?'to\'g\'ri':'sharpadek emas'}</span>`:''}</h3>
-  <div class="ftools" style="margin:0 0 6px">${['x','y','z'].map(a=>`<button class="btn sm" data-rot="r${a}" title="${a.toUpperCase()} o'qi atrofida 90° burish (klaviatura: ${({x:'Shift+X',y:'Shift+Y',z:'Shift+Z'})[a]})">${IC('cw')} ${a.toUpperCase()} +90°</button>`).join('')}</div><div class="grid2" style="grid-template-columns:repeat(3,1fr)">${['rx','ry','rz'].map((a,i)=>`<div class="fld"><div class="fl"><span>${'XYZ'[i]} o'qi</span></div><select data-fk="${a}">${Object.entries(ROT).map(([v,l])=>`<option value="${v}" ${+s[a]===+v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('')}</div>
+  <div class="fld"><div class="fl"><span>Burilish qadami</span><b><select id="fRStep">${RSTEPS.map(v=>`<option value="${v}" ${rstepOf(B)===v?'selected':''}>${v}°</option>`).join('')}</select></b></div></div>
+  <div class="ftools frotb" style="margin:0 0 6px">${['x','y','z'].flatMap(a=>[-1,1].map(d=>`<button class="btn sm" data-rot="r${a}" data-dir="${d}" title="${a.toUpperCase()} o'qi atrofida ${d>0?'+':'−'}${rstepOf(B)}° burish${d>0?` (klaviatura: Shift+${a.toUpperCase()}; Shift+R — oxirgi o'qda teskari)`:''}">${IC('cw')} ${a.toUpperCase()} ${d>0?'+':'−'}${rstepOf(B)}°</button>`)).join('')}</div><div class="grid2" style="grid-template-columns:repeat(3,1fr)">${RA.map((a,i)=>`<div class="fld"><div class="fl"><span>${'XYZ'[i]} o'q</span><b><input class="fnum" type="number" data-frot="${a}" min="0" max="360" step="${rstepOf(B)}" value="${+r360(s[a]).toFixed(2)}" style="width:54px"> °</b></div></div>`).join('')}</div>
   <div class="row" style="margin:10px 0 4px;flex-wrap:wrap">${B.inst[s.id]?'':`<button class="btn pri" id="fForge">${IC('wrench')} Yasash</button>`}${s.goal&&!s.placed&&B.inst[s.id]?`<button class="btn" id="fGoal" title="Kamerani bu detal o'rnatiladigan joyga buradi">${IC('target')} Joyini ko'rsat</button>`:''}<button class="btn" id="fDup" title="Yonma-yon nusxa">${IC('layers')} Nusxa</button><button class="btn" id="fMirX" title="X o'qiga nisbatan ko'zgu nusxa: chapdagi detal o'ngda paydo bo'ladi">${IC('explode')} Ko'zgu (X)</button><button class="btn" id="fMirZ" title="Z o'qiga nisbatan ko'zgu nusxa: oldidagi detal orqada paydo bo'ladi">${IC('explode')} Ko'zgu (Z)</button><button class="btn danger" id="fDel">${IC('x')} O'chirish</button></div></div>`}
  const sum=`<div class="card"><h3>${IC('chart')} Hisob</h3><div class="info" style="border:0"><span>Og'irlik</span><b>${fmt(D.AUW)} g</b><span>Kuchlanish</span><b>${D.V?fmt(D.V,1)+' V':'—'}</b><span>Tok</span><b>${fmt(D.I,2)} A</b><span>Ishlash vaqti</span><b>${runTxt(D)}</b>${D.lift?`<span>Tortish/og'irlik</span><b>${fmt(D.twr,2)} : 1 ${D.canFly?IC('ok'):''}</b>`:''}${D.driven?`<span>Tezlik</span><b>${fmt(D.vWheel*3.6,1)} km/soat</b>`:''}</div></div>`;
  return (G.length&&gp<G.length?asm+lib:lib+asm)+list+ed+sum+`<h3 style="font-size:13px;font-weight:600;margin:6px 0 6px"><i class=i-warn></i> Tekshiruv natijasi</h3><div id="stepIssues">${issuesHTML(true)}</div>`};
@@ -407,8 +419,10 @@ T.bindPanel=P=>{const L=()=>items(B);
  const mirror=ax=>{pushUndo();const id=nextId(B),o=Object.assign({},s,{id,goal:null,placed:false});o[ax]=-s[ax];if(ax==='x'){o.ry=(360-s.ry)%360;o.rz=(360-s.rz)%360}else{o.rx=(360-s.rx)%360;o.ry=(180-s.ry+360)%360}
   if(Math.abs(o[ax])<1)o[ax]=s[ax]+30;B.p.free.items.push(o);B.inst[id]=!!B.inst[s.id];SEL=id;commit();snd('click')};
  if(g('fGoal'))g('fGoal').onclick=()=>{const a=aabb(Object.assign({},s,s.goal)),dy=model?model.position.y:0;orb.tg.set((a.mn[0]+a.mx[0])/20,(a.mn[1]+a.mx[1])/20+dy,(a.mn[2]+a.mx[2])/20);orb.tr=clamp(Math.max(a.mx[0]-a.mn[0],a.mx[1]-a.mn[1],a.mx[2]-a.mn[2])/10*4+15,20,200);snd('click')};
- const rot90=k=>{pushUndo();s[k]=((+s[k]||0)+90)%360;if(s.goal&&!s.placed){ground(s);trySnap(s)}commit();snd('flip')};
- P.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>rot90(b.dataset.rot));T._rot90=rot90;
+ const rotBy=(k,dir)=>{pushUndo();const cur=items(B).find(o=>o.id===s.id)||s;cur[k]=rnd2(r360(cur[k])+dir*rstepOf(B));T._lastRot=k;if(cur.goal&&!cur.placed){ground(cur);trySnap(cur)}commit();snd('flip')};
+ P.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>rotBy(b.dataset.rot,+b.dataset.dir||1));T._rot90=rotBy;
+ P.querySelectorAll('[data-frot]').forEach(inp=>{inp.onchange=()=>{const v=parseFloat(String(inp.value).replace(',','.'));if(!isFinite(v)){renderPanel();return}pushUndo();s[inp.dataset.frot]=rnd2(r360(v));if(s.goal&&!s.placed){ground(s);trySnap(s)}commit();snd('flip')};inp.onkeydown=e=>{if(e.key==='Enter')inp.blur()}});
+ g('fRStep').onchange=()=>{B.p.free.rstep=+g('fRStep').value;saveLocal();renderPanel()};
  g('fMirX').onclick=()=>mirror('x');g('fMirZ').onclick=()=>mirror('z');
  if(g('fForge'))g('fForge').onclick=()=>FORGE.start(s.id);
  g('fDup').onclick=()=>{pushUndo();const id=nextId(B),o=Object.assign({},s,{id,x:s.x+30,goal:null,placed:false});B.p.free.items.push(o);B.inst[id]=!!B.inst[s.id];SEL=id;commit();snd('click')};
@@ -468,7 +482,7 @@ addEventListener('keydown',e=>{if(!B||B.type!=='free'||typeof step!=='function'|
    B.p.free.items.push(o);B.inst[id]=src===CLIP?true:!!B.inst[cur.id];SEL=id;if(e.code==='KeyV')CLIP=Object.assign({},o);commit();snd('click');return}
   if(e.code==='KeyA'){e.preventDefault();return}return}
  if(e.key==='Escape'&&SEL){SEL=null;renderPanel();return}if(!SEL)return;
- if(e.shiftKey&&['KeyX','KeyY','KeyZ'].includes(e.code)&&T._rot90){e.preventDefault();e.stopImmediatePropagation();T._rot90('r'+e.code.slice(3).toLowerCase());return}
+ if(e.shiftKey&&['KeyX','KeyY','KeyZ'].includes(e.code)&&T._rot90){e.preventDefault();e.stopImmediatePropagation();T._rot90('r'+e.code.slice(3).toLowerCase(),1);return}
  const s=items(B).find(o=>o.id===SEL);if(!s)return;const st=(snapOf(B)||1)*(e.shiftKey?10:1),M={ArrowLeft:['x',-st],ArrowRight:['x',st],ArrowUp:['z',-st],ArrowDown:['z',st],PageUp:['y',st],PageDown:['y',-st]}[e.key];
  if(M){e.preventDefault();pushUndo();s[M[0]]=clamp(+(s[M[0]]+M[1]).toFixed(1),M[0]==='y'?-50:-400,M[0]==='y'?500:400);trySnap(s);commit();return}
  if(e.key==='Delete'){e.preventDefault();const b=document.getElementById('fDel');if(b)b.click()}});
@@ -560,8 +574,8 @@ const MOD={m:null,mx:0,my:0,hud:null};
 const modOn=()=>!!MOD.m;
 function modHud(){if(!MOD.hud){MOD.hud=document.createElement('div');MOD.hud.className='bhud';}const v=$('view');if(v&&!MOD.hud.isConnected)v.appendChild(MOD.hud);const m=MOD.m;if(!m){MOD.hud.style.display='none';return}
  const o=m.o,ax=m.ax?`<b class="ax ax${m.ax}">${m.ax.toUpperCase()}</b>`:'<i>erkin</i>',num=m.num?`<span class="num">${esc(m.num)}</span>`:'';
- const val=m.kind==='g'?`X ${fmt(o.x)} · Y ${fmt(o.y)} · Z ${fmt(o.z)} mm`:m.kind==='r'?`X ${o.rx}° · Y ${o.ry}° · Z ${o.rz}°`:`× ${fmt(m.f||1,2)}`;
- MOD.hud.style.display='';MOD.hud.innerHTML=`<b>${({g:'Surish (G)',r:'Burish (R)',s:"O'lcham (S)"})[m.kind]}</b> · o'q: ${ax} ${num}<span class="v">${val}</span><small>X / Y / Z — o'q · raqam — aniq qiymat${m.kind==='g'?' (mm)':m.kind==='r'?' (gradus, 90° qadam)':' (marta)'} · Enter — tasdiqlash · Esc — bekor</small>`}
+ const val=m.kind==='g'?`X ${fmt(o.x)} · Y ${fmt(o.y)} · Z ${fmt(o.z)} mm`:m.kind==='r'?`X ${fmt(o.rx,1)}° · Y ${fmt(o.ry,1)}° · Z ${fmt(o.rz,1)}°${m.rev?' · teskari':''}`:`× ${fmt(m.f||1,2)}`;
+ MOD.hud.style.display='';MOD.hud.innerHTML=`<b>${({g:'Surish (G)',r:'Burish (R)',s:"O'lcham (S)"})[m.kind]}</b> · o'q: ${ax} ${num}<span class="v">${val}</span><small>X / Y / Z — o'q · raqam — aniq qiymat${m.kind==='g'?' (mm)':m.kind==='r'?` (gradus) · sichqoncha: ${rstepOf(B)}° qadam · Shift+R — teskari`:' (marta)'} · Enter — tasdiqlash · Esc — bekor</small>`}
 function modStart(kind){const o=SEL&&items(B).find(x=>x.id===SEL);if(!o||!selActive()||MOD.m||SV.drag)return false;pushUndo();
  const m={kind,o,start:JSON.parse(JSON.stringify(o)),ax:null,num:'',mx:MOD.mx,my:MOD.my,f:1};
  if(kind==='g'){const dy=model?model.position.y:0;m.pl=new THREE.Plane(new V3(0,1,0),-(o.y/10+dy));const pt=new V3();const r=renderer.domElement.getBoundingClientRect();
@@ -574,7 +588,7 @@ function modApply(e){const m=MOD.m;if(!m)return;const o=m.o,s0=m.start,n=m.num&&
   if(n!=null&&isFinite(n)){const a=m.ax||'x';o[a]=s0[a]+n}
   else if(e){if(m.ax==='y'){o.y=s0.y+(m.my-e.clientY)*orb.r*.016}else{const pt=new V3();if(m.hit0&&rayFrom(e).ray.intersectPlane(m.pl,pt)){const dx=(pt.x-m.hit0.x)*10,dz=(pt.z-m.hit0.z)*10;if(m.ax!=='z')o.x=s0.x+dx;if(m.ax!=='x')o.z=s0.z+dz}}}
   o.x=clamp(+snapV(o.x).toFixed(1),-400,400);o.y=clamp(+snapV(o.y).toFixed(1),-50,500);o.z=clamp(+snapV(o.z).toFixed(1),-400,400);const ob=modelObjs[o.id];if(ob)ob.userData.base.set(o.x/10,o.y/10,o.z/10)}
- else if(m.kind==='r'){const k='r'+(m.ax||'y');for(const a of['rx','ry','rz'])o[a]=s0[a];let deg=n!=null&&isFinite(n)?n:e?Math.round((e.clientX-m.mx)/70)*90:0;deg=Math.round(deg/90)*90;o[k]=((s0[k]+deg)%360+360)%360;scheduleRebuild(false)}
+ else if(m.kind==='r'){const k='r'+(m.ax||'y');for(const a of['rx','ry','rz'])o[a]=s0[a];const st=rstepOf(B);let deg=n!=null&&isFinite(n)?n:e?Math.round((e.clientX-m.mx)/70)*st:0;if(m.rev)deg=-deg;o[k]=rnd2(s0[k]+deg);m.deg=deg;scheduleRebuild(false)}
  else{let f=n!=null&&isFinite(n)&&n>0?n:e?Math.hypot(e.clientX-m.cx,e.clientY-m.cy)/m.d0:1;f=clamp(f,.1,10);m.f=f;
   for(const fd of SZK(o)){const ax=m.ax,map={x:['w','len','a','d'],y:['h','t'],z:['d']}[ax]||null;if(map&&!map.includes(fd.k))continue;o[fd.k]=clamp(+(Math.round(s0[fd.k]*f/fd.step)*fd.step).toFixed(2),fd.min,fd.max)}scheduleRebuild(false)}
  modHud()}
@@ -590,9 +604,11 @@ addEventListener('keydown',e=>{const t=e.target;if(t.tagName==='INPUT'||t.tagNam
   if(/^[xyzXYZ]$/.test(k)){const a=k.toLowerCase();m.ax=m.ax===a?null:a;modApply({clientX:MOD.mx,clientY:MOD.my});return}
   if(/^[0-9]$/.test(k)||k==='.'||k===','||k==='-'){m.num=(k==='-'?(m.num.startsWith('-')?m.num.slice(1):'-'+m.num):m.num+(k===','?'.':k));modApply(null);return}
   if(k==='Backspace'){m.num=m.num.slice(0,-1);modApply(m.num?null:{clientX:MOD.mx,clientY:MOD.my});return}
+  if(m.kind==='r'&&k==='R'){m.rev=!m.rev;modApply({clientX:MOD.mx,clientY:MOD.my});return}
   if(/^[gGrRsS]$/.test(k)&&k.toLowerCase()!==m.kind){modEnd(true);modStart(k.toLowerCase())}return}
  if(!B||B.type!=='free'||!SEL||!selActive()||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.shiftKey&&e.code==='KeyD'){e.preventDefault();e.stopImmediatePropagation();const cur=items(B).find(o=>o.id===SEL);if(!cur)return;pushUndo();const id=nextId(B),o=Object.assign({},cur,{id,goal:null,placed:false});B.p.free.items.push(o);B.inst[id]=!!B.inst[cur.id];SEL=id;commit();undoStack.pop();modStart('g');return}
+ if(e.shiftKey&&e.code==='KeyR'&&T._rot90){e.preventDefault();e.stopImmediatePropagation();T._rot90(T._lastRot||'ry',-1);return}
  if(e.shiftKey)return;const c={KeyG:'g',KeyR:'r',KeyS:'s'}[e.code];if(c){e.preventDefault();e.stopImmediatePropagation();modStart(c);return}
  if(e.code==='NumpadDecimal'){e.preventDefault();e.stopImmediatePropagation();const o=items(B).find(x=>x.id===SEL),a=svBox(o),sz=a.mx.clone().sub(a.mn);orb.tg.copy(a.mn.clone().add(a.mx).multiplyScalar(.5));orb.tr=clamp(Math.max(sz.x,sz.y,sz.z)*3+12,15,300);snd('click')}});
 {const st=document.createElement('style');st.textContent=`.bhud{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;max-width:min(92%,720px);padding:8px 14px;border-radius:12px;background:rgba(10,13,18,.9);border:1px solid rgba(255,176,32,.45);box-shadow:0 8px 30px rgba(0,0,0,.45);font-size:12.5px;color:var(--tx2);pointer-events:none}
